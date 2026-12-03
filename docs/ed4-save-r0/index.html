@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#173933"><title>ED4 외부 폴더 실험 R0</title>
+  <link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon-192.png">
+  <style>
+    *{box-sizing:border-box} html{color-scheme:light} body{margin:0;background:#f4f5ef;color:#172b28;font:16px/1.55 system-ui,sans-serif}
+    header,main{max-width:760px;margin:auto;padding:24px 18px} header{padding-top:32px;padding-bottom:0}
+    h1{font-size:clamp(24px,5vw,34px);margin:0} h2{font-size:19px;margin:0 0 10px} p{margin:6px 0 14px}
+    section{padding:18px;background:white;border:1px solid #cbd7ce;border-radius:12px;margin-bottom:14px}
+    label{display:block;font-weight:600;margin:10px 0} select,input{width:100%;font:inherit;min-height:44px;border:1px solid #899c91;border-radius:6px;padding:6px}
+    .actions{display:flex;gap:8px;flex-wrap:wrap} button{font:inherit;min-height:44px;padding:8px 12px;border:1px solid #9caf9e;border-radius:7px;background:#f2f6ef;color:#182f29;cursor:pointer}
+    button.primary{background:#205448;color:white;border-color:#205448} button:disabled{opacity:.55;cursor:default}
+    #state,#env,#offline,#notice,li,.details{overflow-wrap:anywhere} #state{font-family:monospace} #notice{font-weight:650}
+    ol{padding:0;list-style:none;margin:12px 0 0} li{border-top:1px solid #d9e1d8;padding:8px 0} li small{display:block;color:#44564e}
+    .PASS{color:#075b40}.FAIL{color:#a62916}.WAIT{color:#765315} details summary{cursor:pointer;min-height:44px;padding-top:9px} pre{white-space:pre-wrap;font-size:13px}
+  </style>
+</head>
+<body>
+<header><h1>ED4 외부 폴더 실험 R0</h1><p>빈 시험 폴더를 선택하세요. 무작위 이름의 합성 DAT 한 개를 만들고, 내용을 바꾼 뒤 다시 읽어 확인합니다.</p></header>
+<main>
+<section><h2>시험 환경</h2><div id="env"></div><div id="offline">오프라인 준비 확인 중</div>
+  <label>시험 위치 <select id="location"><option>Documents 하위</option><option>Download 하위</option><option>기타 전용 폴더</option></select></label>
+  <label>검증 상황 <select id="scenario"><option>최초 실행</option><option>페이지 재접속</option><option>앱 전환 및 복귀</option><option>Chrome 완전 종료 후 재실행</option><option>휴대폰 재부팅 후 재실행</option><option>오프라인</option></select></label>
+  <label>실기 메모 <input id="memo" maxlength="200" placeholder="모델, Android·Chrome 버전, 문서 제공자 등"></label>
+</section>
+<section><h2>폴더와 권한</h2><p id="state">초기화 중</p>
+  <div class="actions"><button data-op="pick" class="primary">폴더 선택</button><button data-op="permissions">권한 확인</button><button data-op="grant">쓰기 권한 요청</button><button data-op="store">핸들 보관</button><button data-op="restore">보관한 핸들 복원</button></div>
+</section>
+<section><h2>합성 DAT 검증</h2><div class="actions"><button data-op="create">파일 생성</button><button data-op="overwrite">동일 파일 덮어쓰기</button><button data-op="verify">바이트·SHA-256 확인</button><button data-op="schedule">15초 후 자동 갱신</button><button data-op="remove">테스트 파일 삭제</button></div>
+  <p id="timer"></p><details><summary>폴더 연결 초기화</summary><p>기록은 남기고 이 페이지의 연결 정보만 지웁니다. 외부 파일이 남으면 이 페이지에서 다시 수정할 수 없습니다.</p><button data-op="forget">연결 해제</button></details>
+</section>
+<section><h2>검증 기록</h2><p id="notice" role="status" aria-live="polite"></p><div class="actions"><button id="copy">결과 복사</button><button id="export">JSON 다운로드</button></div><ol id="log"></ol></section>
+</main><script type="module" src="./app.js"></script>
+</body></html>
