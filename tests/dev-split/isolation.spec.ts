@@ -168,7 +168,7 @@ test("same-origin builds isolate catalogs, RAW, saves, preferences, locks, updat
     };
     const open = IDBFactory.prototype.open;
     IDBFactory.prototype.open = function (name: string, version?: number) {
-      check(!["ed4-mobile-v1", "ed4-music-v1"].includes(name), name);
+      check(!["ed4-mobile-v1", "ed4-music-v1", "ed4-mobile-external-save-v1"].includes(name), name);
       return open.call(this, name, version);
     };
     const handle = FileSystemDirectoryHandle.prototype.getDirectoryHandle;
@@ -323,6 +323,8 @@ test("same-origin builds isolate catalogs, RAW, saves, preferences, locks, updat
   await dev.locator("#delete-phrase").fill("삭제");
   await dev.locator("#delete-confirm").click();
   await expect.poll(async()=>Object.keys((await state(dev,true)).raw).length).toBe(0);
+  await dev.locator("#settings-toggle").click();
+  await dev.locator("#manager-advanced summary").click();
   await dev.locator("#storage-open").click();
   await expect(dev.locator("[data-delete-save]")).toHaveCount(0);
   await expect(dev.locator("[data-delete-archive]")).toHaveCount(0);

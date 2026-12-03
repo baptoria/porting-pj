@@ -21,6 +21,7 @@ export async function enterLandscape(
 /** Presentation only. Never changes engine speed, pause state, saves, or sessions. */
 export function installPlayPresentation(area:HTMLElement,hooks:{release:()=>void;layout:()=>void;resumeAudio?:()=>boolean|void;syncSpeed?:()=>void;audioState?:()=>string}) {
  const q=<T extends HTMLElement=HTMLElement>(s:string)=>area.querySelector<T>(s)!;
+ const fullscreenButton=q<HTMLButtonElement>('#fullscreen');
  const running=()=>document.body.classList.contains('running');
  let hadFullscreen=document.fullscreenElement===area,needsRestore=false,away=false,pending=false,epoch=0;
  let immersiveWanted=area.classList.contains('immersive'),fullscreenWanted=hadFullscreen;
@@ -30,13 +31,14 @@ export function installPlayPresentation(area:HTMLElement,hooks:{release:()=>void
  const refresh=()=>{
   // Only a lost, previously granted fullscreen needs a gesture; CSS-only play does not.
   const standalone=matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches;
-  needsRestore=running()&&fullscreenWanted&&document.fullscreenElement!==area&&document.fullscreenEnabled!==false&&!standalone;
-  area.dataset.browserFullscreen=String(document.fullscreenElement===area);
+  const actual=document.fullscreenElement===area;
+  needsRestore=running()&&fullscreenWanted&&!actual&&document.fullscreenEnabled!==false&&!standalone;
+  area.dataset.browserFullscreen=String(actual);
   area.dataset.orientation=screen.orientation?.type??(matchMedia('(orientation:portrait)').matches?'portrait':'landscape');
-  q<HTMLButtonElement>('#screen-restore').hidden=!running()||(!needsRestore&&!pending);
-  q<HTMLButtonElement>('#screen-restore').disabled=pending;
-  q('#screen-restore').textContent=pending?'전체화면 복원 중':'전체화면 복원';
-  q('#screen-restore').title='브라우저 전체화면과 가로 잠금을 요청합니다. 게임과 현재 배속은 유지됩니다.';
+  const action=actual?'전체화면 해제':needsRestore?'전체화면 복원':'전체화면 진입';
+  fullscreenButton.disabled=pending;
+  fullscreenButton.setAttribute('aria-label',action);
+  fullscreenButton.title=action;
   hooks.layout();hooks.syncSpeed?.();
  };
  const enterCss=()=>{immersiveWanted=true;hooks.release();area.classList.add('immersive');};
@@ -63,8 +65,7 @@ export function installPlayPresentation(area:HTMLElement,hooks:{release:()=>void
   if(document.fullscreenElement===area)void document.exitFullscreen().catch(()=>{needsRestore=running();refresh();});
   refresh();
  }
- q('#screen-restore').onclick=()=>void restore();
- q('#fullscreen').onclick=()=>{if(document.fullscreenElement===area)leave();else void restore();};
+ fullscreenButton.onclick=()=>{if(document.fullscreenElement===area)leave();else void restore();};
  q('#immersive-close').onclick=leave;
  const syncFullscreen=()=>{
   const actual=document.fullscreenElement===area;

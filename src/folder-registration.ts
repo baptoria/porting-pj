@@ -21,7 +21,7 @@ const image = /(^|\/)ED4\.iso$/i;
 const parent = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')));
 
 /** Metadata only. No file bytes, storage writes, renaming or DOS path conversion here. */
-export function scanGameFolder(selected: readonly File[], patch = false): FolderScan {
+export function scanGameFolder(selected: readonly (File | {file:File;webkitRelativePath:string})[], patch = false): FolderScan {
   if (!selected.length) throw new FolderSelectionError('폴더에 파일이 없습니다. 압축을 푼 게임 폴더를 선택해 주세요.');
   if (selected.length > 12000) throw new FolderSelectionError('파일 개수 제한을 넘었습니다. 게임이 있는 하위 폴더를 선택해 주세요.');
   let name = '';
@@ -34,7 +34,7 @@ export function scanGameFolder(selected: readonly File[], patch = false): Folder
       throw new FolderSelectionError('폴더 경로가 올바르지 않습니다. 게임 폴더를 다시 선택해 주세요.');
     if (name && name !== parts[0]) throw new FolderSelectionError('한 번에 하나의 게임 폴더를 선택해 주세요.');
     name = parts[0];
-    return {file, path: parts.slice(1).join('/')};
+    return {file:'file' in file ? file.file : file, path: parts.slice(1).join('/')};
   });
   if (patch) return {name, files, roots: [''], preferred: ''}; // Never crop a resource-only patch.
   const programs = files.filter(f => executable.test(f.path));

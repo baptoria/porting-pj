@@ -9,7 +9,10 @@ it("keeps every public namespace unchanged and separates developer names", () =>
     "ed4-music",
     "ed4-mobile-writer",
   ]);
+  expect(p.externalDatabase).toBe("ed4-mobile-external-save-v1");
+  expect(d.externalDatabase).toBe("ed4-mobile-dev-external-save-v1");
   for (const key of [
+    "externalDatabase", "externalOwner", "externalSuffix",
     "database",
     "musicDatabase",
     "musicRoot",

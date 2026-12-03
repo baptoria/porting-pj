@@ -1,3 +1,4 @@
+import {isMirrorPath} from './external-path';
 import { readZip, analyzeFiles } from "./archive";
 import { sha256 } from "./integrity";
 import { measure } from "./telemetry";
@@ -8,7 +9,7 @@ self.onmessage = async (event) => {
     const hash = await sha256(bytes),
       hashMetric = measure("ZIP SHA-256", start, bytes.byteLength);
     start = performance.now();
-    const files = readZip(bytes),
+    const files = readZip(bytes,false,isMirrorPath),
       analysis = analyzeFiles(files),
       metric = measure("ZIP inflate", start, bytes.byteLength + analysis.bytes);
     self.postMessage(

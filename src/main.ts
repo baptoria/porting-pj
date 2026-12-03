@@ -5,6 +5,14 @@ import {dookyDecisionReport,observeDookyLaunch} from './dooky-diagnostics';
 import {storageKey,APP_STORAGE} from './app-storage';
 import {autoBootReport} from './dooky-auto';
 import {DEVELOPER_TOOLS, DEVELOPER_ACTIONS, requireDeveloperTools} from './build-policy';
+import { folderBusy,linkFor, loadLinks, requestWrite } from './external-folder';
+import { exportNames,rememberImportedNames } from './save-filenames';
+import { addConflictRecovery } from './conflict-recovery-ui';
+import { reviewBeforePlay } from './external-review';
+import { queueMirror,recordMirrorTime } from './external-sync';
+import { pcSaveRoot, PC_SAVE_EXTENSION } from './pc-save-paths';
+import { installSaveManager } from './save-manager';
+import { installFolderControls } from './external-controls';
 import {installPublicLauncher} from './public-launcher';
 import {preferredPlayEngine,rememberPlayEngine} from './play-preference';
 import {EnvironmentObservation,observeEnvironmentBatch,executableIdentities,type EnvironmentMode} from './environment-comparison';
@@ -68,7 +76,7 @@ import { candidatePaths, effectiveFiles, policyPaths, recoveryPoint, restoredSav
 import { chooseConsumedExit, showRecoveryPanel } from "./recovery-ui";
 import { showPcSaveImport } from './pc-save-ui';
 import { applyPcSaveImport } from './pc-save-import';
-import { planPcSaveExport, exportPcSave, pcOriginalPaths } from './pc-save-export';
+import { planPcSaveExport, exportPcSave } from './pc-save-export';
 import { showPcSaveExport } from './pc-save-export-ui';
 import { equalSave } from './temp-save';
 import type { Files, DosSettings, Save } from './model';
@@ -97,6 +105,7 @@ let engine: DosEngine | undefined,
   busy = false,
   paused = false,
   writable = false;
+let folderControls:ReturnType<typeof installFolderControls>|undefined;
 let checkpointPromise: Promise<void> | undefined;
 let activeSourcePaths: string[] = [];
 let activeSourceFiles: Files = {};
@@ -119,7 +128,7 @@ $("#app").innerHTML = `
 <section class="main-panel"><div class="title-row"><div><span id="profile-kind" class="eyebrow">실행 준비</span><h2 id="profile-title">모험을 준비하세요</h2></div><span class="engine-chip">js-dos <b>v7</b></span></div>
 <div id="play-area" class="play-area"><div class="screen-frame"><div class="screen-top"><span class="led"></span><span id="screen-label">DOS DISPLAY</span><span id="run-state">대기 중</span></div><div class="screen"><canvas id="canvas" width="640" height="400" tabindex="0" aria-label="DOS 실행 화면"></canvas><div id="empty-screen"><span class="pixel-emblem">Ⅳ</span><h3>당신의 모험을 이어서</h3><p>보유한 게임 ZIP을 등록하거나<br>공개 테스트 프로그램으로 시작하세요.</p><span class="screen-footnote">Galaxy 원본 실행·한글·오디오 확인 · 저장 실기 검증 필요</span></div></div></div>
 <div id="touch-controls" class="touch-controls"><div id="direction-pad" role="group" aria-label="4방향 버튼"><button class="up" data-key="265" aria-label="위">↑</button><button class="left" data-key="263" aria-label="왼쪽">←</button><button class="right" data-key="262" aria-label="오른쪽">→</button><button class="down" data-key="264" aria-label="아래">↓</button></div><div class="action-pad"><button id="cancel-key" data-key="256" aria-label="ESC">ESC<small hidden>Esc</small></button><button id="confirm-key" data-key="257" aria-label="Enter">Enter<small hidden>Enter</small></button></div><button id="menu-key" data-key="32" hidden>메뉴<small>Space</small></button></div>
-<div class="player-toolbar"><button id="play" class="primary">▶ 실행</button><button id="pause">일시 정지</button><button id="recovery-run">복구 지점</button><button id="export-live">현재 파일 내보내기</button><button id="stop">저장 후 종료</button><span class="toolbar-spacer"></span><button id="keyboard-toggle" aria-expanded="false">키보드</button><button id="fullscreen">전체 화면 ⛶</button></div>
+<div class="player-toolbar"><button id="play" class="primary">▶ 실행</button><button id="pause">일시 정지</button><button id="recovery-run">복구 지점</button><button id="export-live">현재 파일 내보내기</button><button id="stop">저장 후 종료</button><span class="toolbar-spacer"></span><button id="keyboard-toggle" aria-expanded="false">키보드</button></div>
 <div id="virtual-keyboard" class="virtual-keyboard" hidden></div></div>
 <div id="status" role="status" aria-live="polite">게임 원본 없이도 공개 테스트 프로그램으로 실행 환경을 확인할 수 있습니다.</div>
 <div class="detail-grid"><section class="card"><div class="card-heading"><h3>실행 프로필</h3><button id="edit-profile" class="quiet">설정 ↗</button></div><dl><div><dt>실행 파일</dt><dd id="exe-label">등록 전</dd></div><div><dt>적용 순서</dt><dd id="layers-label">원본 → 수정 파일 → 저장 변경분</dd></div><div><dt>저장 공간</dt><dd id="save-label">프로필마다 독립적으로 보관</dd></div></dl><div class="card-actions"><button id="add-patch">수정 ZIP 추가</button><button id="backup">실행기 저장 백업</button><button id="restore">백업 가져오기</button><button id="pc-save-import">PC 세이브 가져오기</button><button id="pc-save-export">PC 세이브 내보내기</button><button id="recovery-open">이어하기 복구</button></div></section>
@@ -512,6 +521,7 @@ async function refresh() {
   if (!profiles.some((p) => p.id === selected))
     selected = profiles[0]?.id ?? "";
   await refreshMusic();
+  folderControls?.display(profiles.find(p=>p.id===selected));
   $("#profile-count").textContent = String(profiles.length).padStart(2, "0");
   $("#profiles").innerHTML = profiles.length
     ? profiles
@@ -718,6 +728,18 @@ on("#demo", async () => {
   );
 });
 
+let mirrorNames:Record<string,string>={};
+let mirrorSource:Files={};
+function backupCommitted(p:Profile,source?:Files,names?:Record<string,string>){
+  if(!linkFor(p.id))return;
+  void queueMirror(p.id,async()=>{
+    const archives=source?undefined:await loadProfile(p);
+    return planPcSaveExport(p,source??layerFiles(p,archives!),await getSave(p.id),names??await exportNames(p,archives!));
+  },message=>{
+    folderControls?.report(p,message);
+    if(!running&&selected===p.id)status(message);
+  });
+}
 async function checkpoint() {
   if(diagnosticRun) return; // Disposable session: no save, tombstone or generated BAT enters IDB.
   if (checkpointPromise) return checkpointPromise;
@@ -725,6 +747,7 @@ async function checkpoint() {
   const e = engine,
     p = running;
   checkpointPromise = (async () => {
+    const checkpointStart=performance.now();
     const changed = await e.save();
     const previous = await getSave(p.id);
     if (changed.measurement) record(changed.measurement);
@@ -733,6 +756,8 @@ async function checkpoint() {
     if (tempSession) attachTempObservation(next,previous,tempSession);
     const point = tempSession ? await recoveryPoint(p,activeSourceFiles,next,tempSession.paths,tempSession.id,'file-checkpoint') : undefined;
     await commitProtectedSave(p.id,previous,next,point);
+    recordMirrorTime('ed4-r1-checkpoint',checkpointStart);
+    backupCommitted(p,mirrorSource,mirrorNames);
     status(
       "게임 파일 변경분을 브라우저에 저장했습니다. 게임 내부 저장 여부도 확인하세요.",
     );
@@ -749,6 +774,8 @@ async function startGame(traceOptions?:{entry:string;settings:DosSettings;rawMou
   idle();
   if(launcherUpdate.locked||launcherUpdate.incompatible)throw Error('실행기 업데이트 중이거나 코드/서비스 워커 버전이 다릅니다. 업데이트 상태를 확인하세요. 게임 데이터는 유지됩니다.');
   $('#play-fallback').hidden=true;
+  const externalLink=!traceOptions && !recoveryPreview ? linkFor(current().id) : undefined;
+  const externalPermission=externalLink?requestWrite(externalLink.parent):undefined;
   const choice=fallback??$<HTMLSelectElement>('#play-engine').value;
   const playEngine=!traceOptions&&(choice==='phase9-7'||choice==='phase9-8k')?choice:'stable';
   scenePanel.start(traceOptions?.experimentalEngine??playEngine);
@@ -778,9 +805,22 @@ async function startGame(traceOptions?:{entry:string;settings:DosSettings;rawMou
   bootSettings={profileId:p.id,original:{...p.settings},comparison:{...p.settings},kind:diagnosticRun?"trace":"direct",entry:p.executable,selectedEngine:traceOptions?.experimentalEngine??playEngine,config:dosConfig(p),stage:launchStage};
   const launchStep=(stage:string)=>{launchStage=stage;if(bootSettings)bootSettings.stage=stage;log("실행 단계: "+stage);};
   try {
-    const save = recoveryPreview ?? await getSave(p.id);
+    let save = recoveryPreview ?? await getSave(p.id);
     launchStep("profile-read");
     const input = await loadProfile(p);
+    if(externalLink){
+      if(await externalPermission==='granted'){
+        const proceed=await reviewBeforePlay(p,layerFiles(p,input),save,await exportNames(p,input),message=>folderControls?.report(p,message));
+        if(!proceed){
+          await engine.stop();engine=undefined;scenePanel.end();
+          $("#run-state").textContent='대기 중';status('게임 실행을 취소했습니다.');
+          if(document.fullscreenElement)await document.exitFullscreen().catch(()=>{});
+          screen.orientation?.unlock?.();
+          return;
+        }
+        save=await getSave(p.id);
+      }else folderControls?.report(p,'저장 폴더 권한 필요 · 백업 보류');
+    }
     for(const note of checkRequirements(p, input))log(note);
     const classified = saveConflictStatus(p,input,save,await recoveryPoints(p.id));
     for (const item of classified.filter(c=>!c.warning)) log(item.path+' → '+item.category);
@@ -804,10 +844,16 @@ async function startGame(traceOptions?:{entry:string;settings:DosSettings;rawMou
       const paths=candidatePaths(launchSource,save,await recoveryPolicy(p.id));
       // buildRuntime transfers archive buffers to its Worker. Retain ONLY save-scope bytes.
       activeSourceFiles=Object.fromEntries(Object.entries(launchSource).filter(([path])=>saveScope(p,path,paths)).map(([path,bytes])=>[path,bytes.slice()]));
+      if(externalLink){
+        mirrorNames=await exportNames(p,input);
+        const root=pcSaveRoot(p);
+        mirrorSource=Object.fromEntries(Object.entries(launchSource).filter(([path])=>path.startsWith(root)&&PC_SAVE_EXTENSION.test(path)).map(([path,bytes])=>[path,activeSourceFiles[path]??bytes.slice()]));
+      }
       tempSession=new TempSaveSession(paths,effectiveFiles(activeSourceFiles,save));
       const point=await recoveryPoint(p,activeSourceFiles,save,paths,tempSession.id,'before-consumption');
       // Must commit BEFORE the DOS Worker can consume any file. Never revive source tombstones.
       await commitProtectedSave(p.id,save,undefined,point);
+      if(externalLink)backupCommitted(p,mirrorSource,mirrorNames);
     }
     launchStep("raw-mount");
     const mountedMusic = traceOptions?.rawMounted===false?[]:await musicMounts(p, layerFiles(p, input), save);
@@ -892,6 +938,8 @@ on("#stop", async () => {
       }
     } catch(error){await engine.pause(wasPaused);paused=wasPaused;$("#run-state").textContent=paused?'일시 정지':'실행 중';throw Error(storageError(error)+' 게임을 종료하지 않았습니다. 다시 저장하거나 현재 파일 내보내기를 사용하세요.');}
   }
+  const stoppedProfile=diagnosticRun?undefined:running;
+  mirrorSource={};mirrorNames={};
   scenePanel.end();
   lastEngineMetrics = engine.diagnostics();
   await engine.stop();
@@ -903,6 +951,7 @@ on("#stop", async () => {
   paused = false;
   $("#pause").textContent = "일시 정지";
   $("#run-state").textContent = "종료됨";
+  if(stoppedProfile&&linkFor(stoppedProfile.id))status('내부 저장 후 종료 · '+(folderControls?.message(stoppedProfile.id)??'외부 백업 확인 중'));
   document.body.classList.remove("running");
   screen.orientation?.unlock?.();
   if (document.fullscreenElement)
@@ -1269,13 +1318,14 @@ async function recoveryAction(action:()=>Promise<void>) {
   try { await action(); } finally {busy=false;document.body.classList.remove('busy');updateButtons();}
 }
 async function openRecovery() {
-  const p=(running ? profiles.find(p=>p.id===running!.id) : undefined)??current(), source=layerFiles(p,await loadProfile(p)), save=await getSave(p.id);
-  showRecoveryPanel({profile:p,source,save,points:await recoveryPoints(p.id),policy:await recoveryPolicy(p.id),running:!!running},{
+  const p=(running ? profiles.find(p=>p.id===running!.id) : undefined)??current(), input=await loadProfile(p),source=layerFiles(p,input), save=await getSave(p.id);
+  const dialog=showRecoveryPanel({profile:p,source,save,points:await recoveryPoints(p.id),policy:await recoveryPolicy(p.id),running:!!running},{
     exportPoint:point=>download(exportBackup(p,point.save),`ed4-recovery-${p.id}-${point.createdAt}.zip`),
     policy:value=>recoveryAction(async()=>{idle();await putRecoveryPolicy({profileId:p.id,paths:policyPaths(value)});}),
     preview:point=>recoveryAction(async()=>{idle();await startGame(undefined,restoredSave(p,save,source,point));}),
-    apply:point=>recoveryAction(async()=>{idle();await applyRecovery(p,save,restoredSave(p,save,source,point),point.id);await refresh();status('선택 시점의 파일을 복구했습니다. 복구 직전 변경분도 별도로 보존했습니다.');})
+    apply:point=>recoveryAction(async()=>{idle();await applyRecovery(p,save,restoredSave(p,save,source,point),point.id);backupCommitted(p);await refresh();status('선택 시점의 파일을 복구했습니다. 복구 직전 변경분도 별도로 보존했습니다.');})
   });
+  addConflictRecovery(dialog,{p,source,names:await exportNames(p,input)},{playing:()=>!!running,download,run:recoveryAction,restored:async()=>{backupCommitted(p);await refresh();status('외부 충돌 백업을 복원했습니다.');}});
 }
 on('#pc-save-import',async()=>{
   idle();
@@ -1283,13 +1333,13 @@ on('#pc-save-import',async()=>{
   showPcSaveImport({profile,source,save},{
     run:action=>recoveryAction(async()=>{idle();if(current().id!==profile.id)throw Error('선택 프로필이 바뀌었습니다. 가져오기를 다시 열어주세요.');await action();}),
     download,
-    apply:async(plan,paths)=>{await applyPcSaveImport(plan,paths);await refresh();status('PC 세이브를 가져왔습니다. 이전 상태는 이어하기 복구 지점에 보존했습니다. 다음 실행에서 게임의 불러오기를 확인해주세요.');},
+    apply:async(plan,paths)=>{await applyPcSaveImport(plan,paths);await rememberImportedNames(plan,paths).catch(e=>log(storageError(e)));backupCommitted(profile);await refresh();status('PC 세이브를 가져왔습니다. 이전 상태는 이어하기 복구 지점에 보존했습니다. 다음 실행에서 게임의 불러오기를 확인해주세요.');},
   });
 });
 on('#pc-save-export',async()=>{
   idle();
   const p=structuredClone(current()),input=await loadProfile(p),save=await getSave(p.id);
-  const plan=planPcSaveExport(p,layerFiles(p,input),save,pcOriginalPaths(p,input));
+  const plan=planPcSaveExport(p,layerFiles(p,input),save,await exportNames(p,input));
   showPcSaveExport(p.name,plan,paths=>recoveryAction(async()=>{
     idle();
     if(current().id!==p.id||!equalSave(await getSave(p.id),save))throw Error('선택 프로필 또는 저장 상태가 바뀌었습니다. 내보내기를 다시 열어주세요.');
@@ -1333,6 +1383,7 @@ $<HTMLInputElement>("#restore-file").onchange = () =>
       save = importBackup(new Uint8Array(await file.arrayBuffer()), p);
     if (!confirm("이 프로필의 저장 변경분을 백업 내용으로 교체할까요?")) return;
     await replaceSaveWithBackup(p,await getSave(p.id),save);
+    backupCommitted(p);
     await refresh();
     status("복구 전 변경분을 별도 보존하고 백업을 복원했습니다. 다음 실행부터 적용됩니다.");
   });
@@ -1530,6 +1581,7 @@ on("#install", async () => {
     );
 });
 async function init() {
+  try{await loadLinks();}catch(error){log('외부 연결을 읽지 못했습니다. '+storageError(error));}
   await refresh();
   if (!navigator.locks) {
     status(
@@ -1594,7 +1646,7 @@ advanced.addEventListener("toggle", () => {
 });
 $("#settings-toggle").onclick = () => { advanced.open = !advanced.open; if (advanced.open) advanced.scrollIntoView({block:"nearest"}); };
 installSimpleImport({run: task, idle, profiles: () => profiles, selected: () => selected,
-  done: async p => { selected = p.id; await refresh(); }, notify: status});
+  done: async p => { selected = p.id; await refresh(); if(linkFor(p.id)?.directory)backupCommitted(p); }, notify: status});
 
 // Phase 6: diagnostic controls reuse the existing UI; never persist a diagnostic profile.
 $('.phase2-card').insertAdjacentHTML('beforeend','<button id="boot-open">BAT 실행 순서 · 임시 진단</button>');
@@ -1707,7 +1759,7 @@ function renderSpeed(){
 }
 on('#speed-toggle',async()=>{if(!DEVELOPER_TOOLS&&(!engine||!engine.speedState().supported||engine.diagnostics().artifact.id!=='phase9-8k'))requireDeveloperTools();if(!engine)return;await engine.setSpeed(engine.speedState().rate===2?1:2);renderSpeed();});
 $('#advanced-content').insertAdjacentHTML('afterbegin','<section id="launcher-update"></section>');
-const launcherUpdate=installLauncherUpdate($('#launcher-update'),()=>!!engine||!!running||busy||!!checkpointPromise||!!document.querySelector('dialog[open]'));
+const launcherUpdate=installLauncherUpdate($('#launcher-update'),()=>!!engine||!!running||busy||!!checkpointPromise||folderBusy()||!!document.querySelector('dialog[open]'));
 const scenePanel=installScenePanel($('.player-toolbar'),()=>engine,download);
 for(const id of ['map-confirm','map-cancel','map-menu']){const field=$<HTMLSelectElement>('#'+id);field.disabled=true;field.title='기존 설정은 보존됩니다. ED4 오버레이는 Enter/ESC 고정입니다.';}
 
@@ -1717,4 +1769,10 @@ if(!DEVELOPER_TOOLS){
  $('#status').insertAdjacentHTML('afterend','<button id="public-error-report" hidden>오류 정보 저장</button>');
  $('#public-error-report').onclick=()=>{if(lastError)download(new TextEncoder().encode(JSON.stringify(supportReceipt(lastError,$('#run-state').textContent??'',engine?.diagnostics().artifact),null,2)),'ed4-error.json');};
 }
-else {document.body.dataset.buildAudience="developer";}
+else document.body.dataset.buildAudience="developer";
+folderControls=installFolderControls(current,idle,task,backupCommitted);
+installSaveManager({profile:()=>profiles.find(p=>p.id===selected),save:getSave,playing:()=>!!running,
+  folder:folderControls.group,download,files:async p=>{
+    const input=await loadProfile(p);
+    return planPcSaveExport(p,layerFiles(p,input),await getSave(p.id),await exportNames(p,input));
+  }});

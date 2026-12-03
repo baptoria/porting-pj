@@ -1,3 +1,4 @@
+import {isMirrorPath} from './external-path';
 import { zipEntries } from "./zip-index";
 import { Inflate } from "fflate";
 import { canonicalPath, validateTree, analyzeFiles, LIMITS } from "./archive";
@@ -52,7 +53,7 @@ self.onmessage = async (e) => {
           blob: f.file,
           directory: false,
         }))
-      : await meter.async('index', 0, () => zipEntries(input,read));
+      : await meter.async('index', 0, () => zipEntries(input,read,!musicOnly?isMirrorPath:undefined));
     const seen = new Set<string>();
     const tree: Files = Object.create(null);
     for (const en of entries) {

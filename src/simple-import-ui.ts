@@ -1,3 +1,4 @@
+import { folderPicker, registrationFiles, requestWrite, connectFolder, isMirrorPath, type Folder, type PickedFile } from './external-folder';
 import {rememberDookyAttempt,latestDookyAttempt} from './dooky-diagnostics';
 import {folderMusicPlan, prepareFolderMusic, type MusicRegistration} from './folder-music-import';
 import {FolderSelectionError, scanGameFolder, folderPickerAvailable, folderUnavailable, type FolderScan} from './folder-registration';
@@ -55,8 +56,10 @@ ${DEVELOPER_TOOLS ? '<label class="file-drop">개발용 ZIP 등록<input id="sim
   };
   let controller: AbortController | undefined, draft: MusicRegistration | undefined, processing = false;
   const message = (text: string) => { find('simple-progress-text').textContent = text; };
+  let registrationRoot:Folder|undefined;
   function controls(disabled: boolean) {
     processing = disabled;
+    const native=find<HTMLButtonElement>('folder-with-backup'); if(native)native.disabled=disabled;
     for (const id of ['simple-kind','simple-base',...sourceIds,'simple-folder-root','simple-folder-confirm','simple-executable','simple-conflicts','simple-confirm'])
       find<HTMLInputElement>(id).disabled = disabled;
     find<HTMLInputElement>('simple-folder').disabled = disabled || !folderSupported;
@@ -67,7 +70,7 @@ ${DEVELOPER_TOOLS ? '<label class="file-drop">개발용 ZIP 등록<input id="sim
     find<HTMLButtonElement>('simple-confirm').disabled = processing || !candidate?.entrySafe || (!!draft?.conflicts.length && !find<HTMLInputElement>('simple-conflicts').checked);
   }
   async function discard() {
-    controller?.abort();
+    controller?.abort(); registrationRoot=undefined;
     pendingFolder = undefined; find('simple-folder-choice').hidden = true;
     const prior = draft; draft = undefined;
     await discardRegistration(prior);
@@ -109,9 +112,15 @@ ${DEVELOPER_TOOLS ? '<label class="file-drop">개발용 ZIP 등록<input id="sim
     const profile = await commitRegistration(completed, find<HTMLSelectElement>('simple-executable').value, manual, controller.signal);
     draft = undefined; controller = undefined;
     step(2);dialog.close();
+    let backupNote='';
+    if(registrationRoot){
+      try {await connectFolder(profile,registrationRoot);backupNote=' 자동 백업 폴더를 연결했습니다.';}
+      catch(e){backupNote=' 게임 등록 완료 · 자동 백업 보류: '+(e instanceof Error?e.message:String(e));}
+      registrationRoot=undefined;
+    }
     await options.done(profile);
     const musicNote = (completed.isoMusicFailed ? ' 게임 파일은 등록되었지만 음악 일부 또는 전체를 연결하지 못했습니다. ' : completed.isoMusicCount ? ` 음악 파일 ${completed.isoMusicCount}개를 연결했습니다. ` : '') + (completed.musicNotes ?? []).join(' ');
-    options.notify((!DEVELOPER_TOOLS?'등록 완료. 이제 «모험 시작»을 누르세요. 다음부터 파일을 다시 선택할 필요가 없습니다.':'등록 완료. 다음부터 파일을 다시 고르지 않고 «게임 실행»을 누르면 됩니다.' + (profile.music ? ' RAW 음악도 연결했습니다.' : ' 이 프로필에는 RAW 음악이 없습니다.')) + musicNote);
+    options.notify((!DEVELOPER_TOOLS?'등록 완료. 이제 «모험 시작»을 누르세요. 다음부터 파일을 다시 선택할 필요가 없습니다.':'등록 완료. 다음부터 파일을 다시 고르지 않고 «게임 실행»을 누르면 됩니다.' + (profile.music ? ' RAW 음악도 연결했습니다.' : ' 이 프로필에는 RAW 음악이 없습니다.')) + musicNote + backupNote);
   }
   async function guarded(action: () => Promise<void>) {
     controls(true);
@@ -149,12 +158,30 @@ ${DEVELOPER_TOOLS ? '<label class="file-drop">개발용 ZIP 등록<input id="sim
     pendingFolder = undefined; find('simple-folder-choice').hidden = true;
     await prepare(selection.files, selection.name, selection.iso, [...selection.notes,...(DEVELOPER_TOOLS&&inspected&&!inspected.plan?[dookyAdvice(inspected.report)]:[])], selection.startup,inspected?.plan,inspected?.report);
   }));
-  for (const selector of sourceIds) find<HTMLInputElement>(selector).onchange = () => void options.run(()=>guarded(async()=>{
-    options.idle(); await discard();
+  if(folderPicker()){
+    const native=document.createElement('button');
+    native.type='button';native.id='folder-with-backup';native.textContent='게임 폴더 선택 · 저장 폴더 연결';
+    find('simple-folder').closest('label')!.before(native);
+    native.onclick=()=>void options.run(()=>guarded(async()=>{
+      options.idle();
+      const parent=await folderPicker()!({mode:'read',id:'ed4-game-root'});
+      const permission=requestWrite(parent);
+      await discard();registrationRoot=parent;
+      controller=new AbortController();
+      await permission;
+      await processFiles('simple-folder',await registrationFiles(parent,controller.signal));
+    }));
+  }
+  for(const selector of sourceIds)find<HTMLInputElement>(selector).onchange=()=>void options.run(()=>guarded(async()=>{
+    options.idle();await discard();
+    const files=Array.from(find<HTMLInputElement>(selector).files??[]);
+    await processFiles(selector,selector==='simple-folder'?files.filter(f=>!isMirrorPath(f.webkitRelativePath)):files);
+  }));
+  async function processFiles(selector:string,files:(File|PickedFile)[]) {
     find('simple-choice').hidden = true;
-    const files = Array.from(find<HTMLInputElement>(selector).files ?? []); if (!files.length) return;
+    if (!files.length) return;
     if (selector === 'simple-folder') {
-      if (!folderSupported) throw new FolderSelectionError(folderUnavailable);
+      if (!registrationRoot && !folderSupported) throw new FolderSelectionError(folderUnavailable);
       const kind = DEVELOPER_TOOLS?find<HTMLSelectElement>('simple-kind').value:publicKind;
       const scan = scanGameFolder(files, kind === 'patch');
       controller=new AbortController();
@@ -174,8 +201,8 @@ ${DEVELOPER_TOOLS ? '<label class="file-drop">개발용 ZIP 등록<input id="sim
         return;
       }
       await prepare(selected.files, selected.name, selected.iso, [...selected.notes,...(DEVELOPER_TOOLS&&inspected&&!automatic?[dookyAdvice(inspected.report)]:[])], selected.startup,automatic,inspected?.report);
-    } else if (DEVELOPER_TOOLS) await prepare(files[0], files[0].name);
-  }));
+    } else if (DEVELOPER_TOOLS && files[0] instanceof File) await prepare(files[0], files[0].name);
+  }
   async function prepare(input: SourceInput[] | File, name: string, iso?:SourceInput, notes:string[]=[], startup?:SourceInput, automatic?:DookyAutoPlan, decision?:DookyDecision) {
     options.idle(); controller = new AbortController();
     const signal = controller.signal;

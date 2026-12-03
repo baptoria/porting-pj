@@ -1,5 +1,6 @@
 import type { Files, Profile, Save } from './model';
 import { canonicalPath, readZip, validateTree } from './archive';
+import {isBackupPath} from './external-path';
 import { zipEntries } from './zip-index';
 import { deletedFiles, normalizeSave } from './save-state';
 import { effectiveFiles, equalBytes, type RecoveryPoint } from './temp-save';
@@ -29,12 +30,13 @@ function crc32(bytes: Uint8Array) {
 export async function readPcSaves(files: File[], kind: 'files'|'folder'|'zip'): Promise<PcSaveEntry[]> {
   if(kind==='zip') {
     if(files.length!==1 || files[0].size>PC_SAVE_LIMITS.total) throw Error('32 MiB 이하의 세이브 ZIP 하나를 선택해주세요.');
-    const index=await zipEntries(files[0]), leaves=index.filter(e=>!e.directory);
+    const skip=isBackupPath;
+    const index=await zipEntries(files[0],undefined,skip), leaves=index.filter(e=>!e.directory);
     limits(leaves);
     const seen=new Set<string>();
     for(const e of index){if(seen.has(e.path))throw Error('ZIP 중복 경로: '+e.path);seen.add(e.path);}
     for(const e of leaves)if(!extension.test(e.path))throw Error('세이브 전용 ZIP을 선택해주세요. 제외할 파일: '+e.path);
-    const unpacked=readZip(new Uint8Array(await files[0].arrayBuffer()));
+    const unpacked=readZip(new Uint8Array(await files[0].arrayBuffer()),false,skip);
     return leaves.map(e=>{
       const bytes=unpacked[e.path];
       if(!bytes || bytes.length!==e.size || crc32(bytes)!==e.crc)throw Error('ZIP 데이터가 손상되었습니다: '+e.path);
@@ -42,7 +44,7 @@ export async function readPcSaves(files: File[], kind: 'files'|'folder'|'zip'): 
     });
   }
   // A real SAVE directory can also contain manually archived ZIPs. They are not imported recursively.
-  if(kind==='folder')files=files.filter(f=>extension.test(f.name));
+  if(kind==='folder')files=files.filter(f=>extension.test(f.name)&&!isBackupPath(f.webkitRelativePath));
   limits(files);
   const paths=files.map(f=>kind==='folder'?f.webkitRelativePath:f.name);
   // Fail before reading bytes of accidentally selected game resources.

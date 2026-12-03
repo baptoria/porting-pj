@@ -1,3 +1,4 @@
+import {isMirrorPath} from './external-path';
 import {environmentNosound,type EnvironmentMode} from './environment-comparison';
 import { unzipSync, zipSync, strToU8 } from "fflate";
 import type { Archive, ArchiveAnalysis, Files, Profile, Save } from "./model";
@@ -49,7 +50,7 @@ export function validateTree(files: Files): void {
     }
   }
 }
-export function readZip(bytes: Uint8Array, internal = false): Files {
+export function readZip(bytes: Uint8Array, internal = false, skip?:(path:string)=>boolean): Files {
   if (bytes.length > LIMITS.compressed)
     throw new Error("ZIP은 128 MiB 이하여야 합니다.");
   const seen = new Set<string>();
@@ -60,6 +61,7 @@ export function readZip(bytes: Uint8Array, internal = false): Files {
     filter(entry) {
       if (++count > LIMITS.entries)
         throw new Error("ZIP의 항목 수가 너무 많습니다.");
+      if(skip?.(entry.name))return false;
       const name = canonicalPath(entry.name, internal);
       if (seen.has(name))
         throw new Error(`중복 경로 (대소문자 포함): ${entry.name}`);
@@ -158,6 +160,7 @@ export function buildBundle(
     if(files[path] || combined[path] || deleted.includes(path)) throw Error('진단 임시 파일 경로 충돌: '+path);
     files[path]=bytes;
   }
+  for(const path of Object.keys(files))if(isMirrorPath(path))delete files[path];
   validateTree(files);
   validateExecutable(profile.executable, files);
   files[".jsdos/dosbox.conf"] = strToU8(dosConfig(profile, environment));

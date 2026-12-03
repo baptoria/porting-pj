@@ -38,7 +38,7 @@ export function installLauncherLayout(){
  toolbar.insertAdjacentHTML('afterbegin','<div class="play-menu-heading"><span>모험 메뉴</span><button id="return-game">게임으로 돌아가기</button></div><div id="play-menu-basic"></div><button id="ingame-advanced">고급 도구 ↓</button><section id="play-menu-advanced" aria-label="실행 고급 도구"><h3>고급 도구 · 진단</h3></section>');
  q('#play-menu-basic').append(q('#play-ui-open'),q('#pause'),q('#stop'));
  q('#return-game').onclick=()=>{if(area.classList.contains('menu-open'))q('#player-menu').click();else q('#canvas').focus();};
- for(const id of ['#recovery-run','#export-live','#keyboard-toggle','#fullscreen','#screen-export','#run-diagnostics','#run-performance','#immersive-close','#scene-panel'])q('#play-menu-advanced').append(q(id));
+ for(const id of ['#recovery-run','#export-live','#keyboard-toggle','#screen-export','#run-diagnostics','#run-performance','#immersive-close','#scene-panel'])q('#play-menu-advanced').append(q(id));
  q('#play-menu-basic').append(q('#speed-limit'),q('#session-notice'));
  q('#ingame-advanced').onclick=()=>q('#play-menu-advanced').scrollIntoView({block:'nearest'});
  // Keep exports reachable after a failed start or stopped Worker as well.

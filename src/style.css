@@ -1090,8 +1090,9 @@ body.running #game-tools { display:flex; }
 
 /* Presentation recovery: tools stay reachable above controls and the menu. */
 #play-area #game-tools { z-index:12; gap:8px; align-items:flex-start; }
-#game-tools #screen-restore[hidden] { display:none; }
-#game-tools #screen-restore { margin-left:auto; }
+#game-tools #fullscreen { display:grid; place-items:center; margin-left:auto; padding:6px; }
+#play-area[data-browser-fullscreen=false] .fullscreen-exit,
+#play-area[data-browser-fullscreen=true] .fullscreen-enter { display:none; }
 #game-tools button { min-height:44px; touch-action:manipulation; }
 #play-area .action-pad { flex-wrap:nowrap; }
 #play-area .action-pad button { flex-shrink:0; }

@@ -1,3 +1,4 @@
+import {isMirrorPath} from './external-path';
 import { zipSync } from 'fflate';
 import { canonicalPath, validateTree } from './archive';
 import type { Archive, Files, Profile, Save } from './model';
@@ -20,7 +21,7 @@ export function planPcSaveExport(profile:Profile, source:Files, save?:Save, orig
   if(save&&save.profileId!==profile.id)throw Error('다른 프로필의 세이브는 내보낼 수 없습니다.');
   const prior=save?normalizeSave(save):undefined, effective=effectiveFiles(source,prior),root=pcSaveRoot(profile),rows:PcExportRow[]=[],files:Files=Object.create(null);
   for(const path of Object.keys(effective).sort()){
-    if(!path.startsWith(root))continue;
+    if(!path.startsWith(root)||isMirrorPath(path))continue;
     if(canonicalPath(path)!==path)throw Error('저장 경로가 정규화되지 않았습니다.');
     const tail=path.slice(root.length), data=effective[path],short=tail.split('/').every(p=>PC_SAVE_SHORT_NAME.test(p));
     let name=tail;

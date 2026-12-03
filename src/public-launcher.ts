@@ -18,7 +18,6 @@ export function installPublicLauncher(){
  q('#advanced-settings > summary').textContent='게임 관리 · 음악 · 백업 · 업데이트';
  q('#advanced-content > .hint').textContent='게임 안에서 저장한 뒤 실행기를 종료하세요. 중요한 저장은 백업 파일로 따로 보관해 주세요.';
  q('#ingame-advanced').textContent='더 보기 ↓';
- q('#play-menu-basic').prepend(q('#fullscreen'));
  q('#play-menu-advanced h3').textContent='화면 · 백업';
  q('#status').textContent='게임 폴더를 한 번 등록하면 다음부터 바로 시작할 수 있습니다.';
  q('#mode-manage').textContent='모드 관리';
@@ -40,8 +39,7 @@ export function installPublicLauncher(){
  q('.hero-copy > p').textContent='당신의 모험을 이어서.';
  q('.launch-deck').append(q('#registration-action'));
  q('#selected-profile').append(q('#recent-save'));
- hide(q('#settings-toggle'));
- q('#advanced-content').append(q('.simple-summary'));
+ q('.launcher-nav').after(q('.simple-summary'));
  const games=document.createElement('details');games.id='public-games';
  games.innerHTML='<summary>등록된 게임 · 모드 관리</summary>';
  q('.library').before(games);games.append(q('.library'));

@@ -10,7 +10,7 @@ interface Entry {
   crc: number;
   directory: boolean;
 }
-export async function zipEntries(file: Blob, read: (blob:Blob)=>Promise<Uint8Array> = async blob=>new Uint8Array(await blob.arrayBuffer())): Promise<Entry[]> {
+export async function zipEntries(file: Blob, read: (blob:Blob)=>Promise<Uint8Array> = async blob=>new Uint8Array(await blob.arrayBuffer()), skip?:(path:string)=>boolean): Promise<Entry[]> {
   const tail = await read(file.slice(Math.max(0, file.size - 65557))),
     v = new DataView(tail.buffer);
   let at = tail.length - 22;
@@ -64,6 +64,7 @@ export async function zipEntries(file: Blob, read: (blob:Blob)=>Promise<Uint8Arr
     );
     if (((d.getUint32(pos + 38, true) >>> 16) & 0xf000) === 0xa000)
       throw Error("ZIP 심볼릭 링크는 지원하지 않습니다.");
+    if(skip?.(raw)){pos+=46+nl+ex+comment;continue;}
     const path = canonicalPath(raw);
     total += size;
     if (

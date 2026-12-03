@@ -237,4 +237,5 @@ export function showRecoveryPanel(
   ).disabled = data.running;
   button(d, "닫기", "recovery-close", () => d.close());
   d.showModal();
+  return d;
 }

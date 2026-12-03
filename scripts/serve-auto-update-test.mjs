@@ -4,20 +4,25 @@ import { createServer } from "node:http";
 import { createHash } from "node:crypto";
 const hash = (b) => createHash("sha256").update(b).digest("hex"),
   releases = {};
-for (const name of ["ed4", "ed4-dev"]) {
-  const current = new Map();
-  async function walk(path = "") {
-    for (const e of await readdir("docs/" + name + "/" + path, {
-      withFileTypes: true,
-    }))
-      if (e.isDirectory()) await walk(path + e.name + "/");
-      else
-        current.set(
-          path + e.name,
-          await readFile("docs/" + name + "/" + path + e.name),
-        );
+const developerArchives = {
+  preButton: "artifacts/phase9-8r-hf2/previous-developer",
+  mobileUx: "artifacts/external-save-r1/previous-ed4-dev",
+};
+
+async function readRelease(root) {
+  const files = new Map();
+  async function visit(path) {
+    for (const entry of await readdir(root + "/" + path, { withFileTypes: true })) {
+      const key = path + entry.name;
+      if (entry.isDirectory()) await visit(key + "/");
+      else files.set(key, await readFile(root + "/" + key));
+    }
   }
-  await walk();
+  await visit("");
+  return files;
+}
+for (const name of ["ed4", "ed4-dev"]) {
+  const current = await readRelease("docs/" + name);
   const manifest = JSON.parse(current.get("build-manifest.json")),
     previous = new Map(current),
     oldId = manifest.build.id + "-prior";
@@ -54,13 +59,17 @@ for (const name of ["ed4", "ed4-dev"]) {
   }
   releases[name] = { current, previous, legacy, version: "current", fault:'',hits:{},held:[] };
 }
-createServer((req, res) => {
+createServer(async (req, res) => {
   try {
     const url = new URL(req.url, "http://localhost");
     if (req.method === "POST" && url.pathname === "/__release") {
       const r = releases[url.searchParams.get("app")];
       const v = url.searchParams.get("version");
-      if (!r || !["current", "previous", "legacy"].includes(v)) throw Error();
+      if (r === releases["ed4-dev"] && Object.hasOwn(developerArchives, v))
+        r[v] ??= await readRelease(developerArchives[v]);
+      else if (r === releases.ed4 && v === "mobileUx")
+        r[v] ??= await readRelease("artifacts/r1-public-release/previous-public");
+      else if (!r || !["current", "previous", "legacy"].includes(v)) throw Error();
       for(const pending of r.held)pending.destroy();r.held=[];
       r.version = v;r.fault=url.searchParams.get('fault')??'';
       res.end("ok");

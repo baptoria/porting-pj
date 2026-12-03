@@ -3,6 +3,7 @@ import { importArchive } from "./importer";
 import { removeMusic, storeMusic, type MusicPack } from "./music";
 import { ensureSpace } from "./storage";
 import { record } from "./telemetry";
+import {isMirrorPath} from './external-path';
 import { zipEntries } from "./zip-index";
 import { ImportMeter, IMPORT_SILENCE_MS, rememberImport, importTrace, failImport, importCommit, timeoutMessage, stageLabels, importOperation } from './import-trace';
 export interface SourceInput {
@@ -131,7 +132,7 @@ export async function importGameZip(
 ) {
   // Preserve Phase 2 bounded fast path and its telemetry for small, core-only ZIPs.
   if (file.size <= 128 * 1024 * 1024) {
-    const index = await zipEntries(file);
+    const index = await zipEntries(file,undefined,isMirrorPath);
     if (!index.some((e) => !e.directory && e.path.endsWith(".RAW")))
       return { archive: await importArchive(file, file.name) };
   }

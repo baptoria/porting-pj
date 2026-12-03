@@ -49,3 +49,10 @@ dialog.save-transfer[open] { display:flex; flex-direction:column; }
   .save-transfer-actions button { flex:1; padding:8px; }
   .save-transfer header, .save-transfer footer, .save-transfer-body { padding:12px; }
 }
+#external-review .save-file { display:grid; grid-template-columns:minmax(0,1fr) minmax(140px,45%); align-items:center; }
+#conflict-recovery .backup-entry { padding:10px 0; border-top:1px solid #394250; overflow-wrap:anywhere; }
+#conflict-recovery .backup-entry p { margin:4px 0 8px; }
+@media (max-width:520px) {
+  #external-review .save-file { grid-template-columns:1fr; gap:4px; }
+  #external-review footer .save-transfer-actions { display:grid; grid-template-columns:1fr 1fr; }
+}

@@ -1,8 +1,8 @@
 {
-  "id": "ed4-mobile-auto-restore-dev-20261129010304078-760d0da3",
-  "commit": "ded719de7e21",
+  "id": "ed4-external-save-r1-hf1-public-20261203175304433-8747911c",
+  "commit": "8ca9cf91d92d",
   "dirty": true,
-  "builtAt": "2026-11-29T01:03:04.078Z",
-  "revision": "mobile-auto-restore-1",
-  "audience": "developer"
+  "builtAt": "2026-12-03T17:53:04.433Z",
+  "revision": "external-save-r1-hf1",
+  "audience": "public"
 }
