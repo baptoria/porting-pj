@@ -1,3 +1,4 @@
+import {createButtonHaptics} from './haptics';
 import type { DosEngine } from "./engine";
 import {KeyOwners} from "./play-input";
 export const KEY: Record<string, number> = {
@@ -42,6 +43,7 @@ export function bindControls(
   container: HTMLElement,
   getEngine: () => DosEngine | undefined,
 ) {
+  const vibrate=createButtonHaptics(()=>container.dataset.haptics==='true');
   const held=new KeyOwners((code,down)=>getEngine()?.key(code,down));
   const buttons=new Map<number,HTMLButtonElement>();let directionPointer:number|undefined;
   const pad=container.querySelector<HTMLElement>('#direction-pad');
@@ -55,12 +57,12 @@ export function bindControls(
   };
   container.addEventListener('pointerdown',e=>{
     if((e.target as HTMLElement).closest('#direction-pad [data-key]')){
-      e.preventDefault();if(directionPointer!==undefined)return;directionPointer=e.pointerId;
+      e.preventDefault();if(directionPointer!==undefined)return;directionPointer=e.pointerId;vibrate(e.pointerType);
       try{pad?.setPointerCapture(e.pointerId);}catch{/* Synthetic events have no active pointer. */}
       move(e);return;
     }
     const b=(e.target as HTMLElement).closest<HTMLButtonElement>('[data-key]');if(!b)return;
-    e.preventDefault();try{b.setPointerCapture(e.pointerId);}catch{}
+    e.preventDefault();if(b.disabled||buttons.has(e.pointerId))return;vibrate(e.pointerType);try{b.setPointerCapture(e.pointerId);}catch{}
     buttons.set(e.pointerId,b);held.set(`pointer-${e.pointerId}`,[Number(b.dataset.key)]);b.classList.add('pressed');
   });
   container.addEventListener('pointermove',move);

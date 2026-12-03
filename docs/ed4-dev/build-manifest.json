@@ -2,11 +2,11 @@
   "format": "ed4-shell-release",
   "version": 1,
   "build": {
-    "id": "ed4-pc-save-dev-20261119034849365-243f4a27",
-    "commit": "468f3f5bafe9",
+    "id": "ed4-mobile-auto-restore-dev-20261129010304078-760d0da3",
+    "commit": "ded719de7e21",
     "dirty": true,
-    "builtAt": "2026-11-19T03:48:49.365Z",
-    "revision": "pc-save-ui-1",
+    "builtAt": "2026-11-29T01:03:04.078Z",
+    "revision": "mobile-auto-restore-1",
     "audience": "developer"
   },
   "files": [
@@ -16,19 +16,19 @@
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "path": "assets/launcher-update-DnqUEnZI.js",
-      "bytes": 10055,
-      "sha256": "c8a9c40cccdd92623a882e4a6c2f3ec8143f91151063aa679a7774a023184c08"
+      "path": "assets/launcher-update-CrTlOKwp.js",
+      "bytes": 10076,
+      "sha256": "7e38187cf360396e9ed50818dbbd268a85afab9313b1f64976c845f77790685b"
     },
     {
-      "path": "assets/main-CY419Zph.js",
-      "bytes": 308840,
-      "sha256": "6438a81845cdd662e5ca58fb32d9089e82ba7813b29aba5e3a3990ecb1580cce"
+      "path": "assets/main-4y07kkJ8.js",
+      "bytes": 313679,
+      "sha256": "7b493f67fe127e498cdd53d13b8f90c43222274ba2dc5d3a71f2f430dc1a7a92"
     },
     {
-      "path": "assets/main-CxSqYsFb.css",
-      "bytes": 35400,
-      "sha256": "a3884c80c6f44bf7a400196f0bb518b55bae6c333408dd072613fb923e9517b2"
+      "path": "assets/main-BrYLWc05.css",
+      "bytes": 35817,
+      "sha256": "403e918039529f84e6875b3cca8fcfb8de1c93c241f04211f320a1d9bebe4e22"
     },
     {
       "path": "assets/runtime-worker-qN4wlFPP.js",
@@ -41,9 +41,9 @@
       "sha256": "fa6ab23a8064de358260bfd12670bb3e489763fec6b700f96423701dfaa533d6"
     },
     {
-      "path": "assets/update-Cp2TPe4G.js",
+      "path": "assets/update-DGDDjTmp.js",
       "bytes": 103,
-      "sha256": "f0419db224a5303b962149b6a06efef2afedfd22e6a950964561e6a5283a8c8f"
+      "sha256": "fff586f6787502557254377f1c1e23428f6b9727536d49d6fe0bb53a2f1c8108"
     },
     {
       "path": "assets/zip-worker-BR8_C7kl.js",
@@ -223,7 +223,7 @@
     {
       "path": "index.html",
       "bytes": 867,
-      "sha256": "6e7c158a56af79d891b139589cc1019da9eaea986c552216070daddc12f5a9e0"
+      "sha256": "71a886263e8bad5bc6baf5ac6d8bea5ffe22a8267c8eec06a337128243fc449c"
     },
     {
       "path": "licenses/NOTICE.html",
@@ -313,7 +313,7 @@
     {
       "path": "update.html",
       "bytes": 651,
-      "sha256": "1d6c597ec598c939ff23048ecec174f91367a61108cda3197b39347f8b4ca78d"
+      "sha256": "dcc5d4bbce355dab7ac8f85aca612a4e94bf788abb2baf5a442bfc9b075a83fa"
     },
     {
       "path": "vendor/emulators.js",
@@ -726,5 +726,5 @@
       "sha256": "b87895c18e93fb849bf984778c5f2081e28a804209e4ee77baa7c7a372d0cfc7"
     }
   ],
-  "swSha256": "379a7816010c2edfa00396bebadd4b0ab8f4a1095c0b20f13bad347ab7cb8e9d"
+  "swSha256": "4b05da7425c5f8a89534a4d3421b059d112543311ba6dd2a06b94892ce685163"
 }

@@ -983,14 +983,6 @@ on("#keyboard-toggle", async () => {
   kb.hidden = !kb.hidden;
   $("#keyboard-toggle").setAttribute("aria-expanded", String(!kb.hidden));
 });
-on("#fullscreen", async () => {
-  if (document.fullscreenElement) await document.exitFullscreen();
-  else
-    await enterLandscape($("#play-area"), (message) => {
-      log(message);
-      $("#rotate-notice").textContent = message;
-    });
-});
 on("#audio", async () => {
   engine?.activateAudio();
   if (engine) status("오디오 활성화를 요청했습니다.");
@@ -1698,7 +1690,11 @@ on('#screen-export',async()=>{
 void init().catch((e) => status(storageError(e), true));
 
 // Phase 9-8: UI preferences are separate from profiles/saves/legacy controls.
-const playUiSnapshot=installPlayUi($("#play-area"));
+const playUiSnapshot=installPlayUi($("#play-area"),{
+ resumeAudio:()=>{if(!engine||paused||busy)return false;engine.activateAudio();return true;},
+ syncSpeed:renderSpeed,
+ audioState:()=>engine?.diagnostics().audioState??'closed',
+});
 function renderSpeed(){
  const s=engine?.speedState(),button=$<HTMLButtonElement>('#speed-toggle');if(!button)return;
  const enabled=!!s?.supported&&s.verified&&!s.pending&&!s.fault&&!paused;

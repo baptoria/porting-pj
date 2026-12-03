@@ -19,3 +19,15 @@ describe('ED4 overlay',()=>{
  });
  it('does not advertise unverified double speed',()=>{expect(SPEED_CAPABILITY.supported).toBe(false);expect(SPEED_CAPABILITY.rate).toBe(1);});
 });
+it('old preferences retain geometry; new layout/haptics defaults are opt-in',()=>{
+ const old={buttonSize:93,buttonX:22,buttonY:19,swap:true,opacity:42};expect(normalizePlayUi(old)).toMatchObject({...old,buttonLayout:'horizontal',haptics:false});
+ expect(normalizePlayUi({buttonLayout:'vertical',haptics:true})).toMatchObject({buttonLayout:'vertical',haptics:true});
+ expect(normalizePlayUi({buttonLayout:'diagonal',haptics:'yes'})).toMatchObject({buttonLayout:'horizontal',haptics:false});
+});
+it('vertical/horizontal action group size and all extremes remain within safe content',()=>{
+ for(const [w,h]of [[0,0],[832,384],[844,390],[390,844],[1440,900],[240,140]])for(const buttonLayout of ['horizontal','vertical'] as const)for(const x of [0,100])for(const y of [0,100]){
+  const p=controlLayout(w,h,{...DEFAULT_PLAY_UI,buttonLayout,joystickSize:240,buttonSize:120,buttonX:x,buttonY:y});
+  expect(p.actionX).toBeGreaterThanOrEqual(w/2);expect(p.actionX+p.groupWidth).toBeLessThanOrEqual(w+.0001);expect(p.actionY+p.groupHeight).toBeLessThanOrEqual(h+.0001);
+  expect(p.groupWidth).toBe(buttonLayout==='vertical'?p.button:p.button*2+p.gap);expect(p.groupHeight).toBe(buttonLayout==='vertical'?p.button*2+p.gap:p.button);
+ }
+});
