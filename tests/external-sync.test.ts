@@ -110,7 +110,7 @@ it("backs up original bytes, skips equal files, defers divergent files, removes 
     "S99.DAT",
     "UNKNOWN.DAT",
   ]);
-  expect(await runMirror(changed, () => {})).toContain("변경 발견");
+  expect((await runMirror(changed, () => {})).message).toContain("변경 발견");
   expect(entries.has("S99.DAT")).toBe(false);
   expect(entries.get("a.dat")).toEqual(bytes("external"));
   expect(entries.has("UNKNOWN.DAT")).toBe(true);

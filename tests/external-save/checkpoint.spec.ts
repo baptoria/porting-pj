@@ -1,8 +1,11 @@
 import { test, expect } from "@playwright/test";
-import { setup, register } from "./fixture";
+import { setup, register, appName } from "./fixture";
 test("failed internal transaction leaves mirror untouched; playing checkpoint restores absent external copy at 2x", async ({
-  page,
+  page, request,
 }) => {
+  if(process.env.ED4_CHECKPOINT_RELEASE){
+    expect((await request.post('/__release?app='+appName+'&version='+process.env.ED4_CHECKPOINT_RELEASE)).ok()).toBe(true);
+  }
   await page.addInitScript(() => {
     const w = window as any;
     w.audioContexts = [];

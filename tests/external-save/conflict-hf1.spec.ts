@@ -1,3 +1,4 @@
+import { leaveDeferredBackup } from "./fixture";
 import { test, expect, type Page } from "@playwright/test";
 import { zipSync, strToU8 } from "fflate";
 import { readFile } from "node:fs/promises";
@@ -68,10 +69,11 @@ const start = async (p: Page) => {
 const ready = async (p: Page) => {
   await expect(p.locator("#logs")).toContainText("ED4 TEST READY");
 };
-const stop = async (p: Page) => {
+const stop = async (p: Page, deferred=false) => {
   if (!(await p.locator("#stop").isVisible()))
     await p.locator("#player-menu").click();
   await p.locator("#stop").click();
+  if(deferred)await leaveDeferredBackup(p);
   await expect(p.locator("#run-state")).toHaveText("종료됨");
   await expect(p.locator("#external-state")).not.toContainText("확인 중");
 };
@@ -176,7 +178,7 @@ test("partial archive failure keeps both sides, permits defer and retry without 
   expect(Object.values(s.backups!)).toEqual(["outside1"]);
   await page.locator("#external-review button[value=internal]").click();
   await ready(page);
-  await stop(page);
+  await stop(page,true);
   expect((await snapshot(page)).files).toEqual(s.files);
   await page.evaluate(() => {
     (window as any).block = false;

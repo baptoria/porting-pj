@@ -2,11 +2,11 @@
   "format": "ed4-shell-release",
   "version": 1,
   "build": {
-    "id": "ed4-external-save-r1-hf1-public-20261203175304433-8747911c",
-    "commit": "8ca9cf91d92d",
+    "id": "ed4-immediate-save-hotfix-public-20261205063842971-080a893c",
+    "commit": "e7c776743a52",
     "dirty": true,
-    "builtAt": "2026-12-03T17:53:04.433Z",
-    "revision": "external-save-r1-hf1",
+    "builtAt": "2026-12-05T06:38:42.971Z",
+    "revision": "immediate-save-hotfix",
     "audience": "public"
   },
   "files": [
@@ -16,24 +16,24 @@
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "path": "assets/launcher-update-yLcwicxB.js",
-      "bytes": 10142,
-      "sha256": "7d6d067287c360608c91ec95b4446e0cb7c38f89ff723a43342f130657ed7839"
+      "path": "assets/launcher-update-ByfURjVx.js",
+      "bytes": 10144,
+      "sha256": "70888cecc0d152557c3cc50c2c6ce0c5ab9e1864c4819b5e1f5c3c6d42b41b62"
     },
     {
-      "path": "assets/main-3A_BXrJQ.css",
-      "bytes": 36382,
-      "sha256": "9c289668e9f18036f822014098bdf6e880de059da913c89e382132a1e860735e"
+      "path": "assets/main-BDI056pI.css",
+      "bytes": 36744,
+      "sha256": "68ed08afcf566703c374c18db9058a73ed51df3e9c1371726e0c0a9de4598c8e"
     },
     {
-      "path": "assets/main-4noMolkx.js",
-      "bytes": 340805,
-      "sha256": "45070f9b5ffaa794c35fc8eba080da896c6181ed1ee34a61b6dd14afa1a1f4c4"
+      "path": "assets/main-BgEAMROc.js",
+      "bytes": 346202,
+      "sha256": "43b0c552aab038e1c4104f66b77327d847adf6ccaa8a0e3f7e2d29959541e52b"
     },
     {
-      "path": "assets/runtime-worker-CVLyVz0m.js",
-      "bytes": 14597,
-      "sha256": "aedf6f49f97a439610f5aef13e6bdd0801fbb14be361f0c273428df2a013b5b9"
+      "path": "assets/runtime-worker-DRw2JLTn.js",
+      "bytes": 14776,
+      "sha256": "1c03f84ed1767d949cc03ff0f555b1cd3ddef8f62ce3779e6b90e8ae7539caf8"
     },
     {
       "path": "assets/source-worker-C0XNBWPV.js",
@@ -41,9 +41,9 @@
       "sha256": "62295ff465a8820197286273e15ab44cc08eda142948f16b40e5992d2ac9687a"
     },
     {
-      "path": "assets/update-DaH17P3a.js",
+      "path": "assets/update-CISesTXx.js",
       "bytes": 103,
-      "sha256": "e0087968e973da5be8932e1028681bee8e9cd09f111ec79806d89505becd1180"
+      "sha256": "f5a6fbc81735d354c670ed07a17222acd16f125874bb781cc22ede84c61df83b"
     },
     {
       "path": "assets/zip-worker-B4euzVlv.js",
@@ -59,6 +59,11 @@
       "path": "audio-worklet-phase9-8k-49773dd9179413ca.js",
       "bytes": 7648,
       "sha256": "49773dd9179413cad15e41fe5c32d11cd84c3e921021e099237728c34c03f948"
+    },
+    {
+      "path": "dos-save-observer.js",
+      "bytes": 3293,
+      "sha256": "3b376f6bc0c2465c2aa191c4a7bb84c53133d87e84a7e2f5f3efab5fcb982d93"
     },
     {
       "path": "dos-worker-common-phase9-3-735ee752056417c8.js",
@@ -201,6 +206,11 @@
       "sha256": "3ab5b8e59286cedc55371877dfcde4bbd78f1a371b0e5085b2cecba3c938bea5"
     },
     {
+      "path": "dos-worker-save.js",
+      "bytes": 1955,
+      "sha256": "e2adf0d23b349e997cba379726c996ff794cf013464de4a486587e74f46ca632"
+    },
+    {
       "path": "dos-worker.js",
       "bytes": 8307,
       "sha256": "735ee752056417c87beb4c45ee9b23a38754c168026b947bd3d6446144fb03d7"
@@ -223,7 +233,7 @@
     {
       "path": "index.html",
       "bytes": 855,
-      "sha256": "efed5ea7086ca20b8f0fe09095d59524ada4c63a18b7dbd92d7d4f8055885651"
+      "sha256": "3b50f98667259c12800ea5c4ac5006e962ca8c041ab49f1bece9e32c3a123743"
     },
     {
       "path": "licenses/NOTICE.html",
@@ -313,7 +323,7 @@
     {
       "path": "update.html",
       "bytes": 643,
-      "sha256": "9eea535fba93b50b11b69a72cfa6f376c78e349485a5a128ca61a48c2511dd58"
+      "sha256": "390aecb34a45acd1a9f951be9ebb4a52f4091a38e1027e34b4e077ee2b4cb50e"
     },
     {
       "path": "vendor/emulators.js",
@@ -726,5 +736,5 @@
       "sha256": "b87895c18e93fb849bf984778c5f2081e28a804209e4ee77baa7c7a372d0cfc7"
     }
   ],
-  "swSha256": "51a91765dd25fbb175df943a2df80e699f6d96371b8ecf88d21c8f5c6ef26b59"
+  "swSha256": "b47840d479299c00ca87f8375716ae2d132afd3ef641145a9c0686b7941ee99a"
 }

@@ -1,7 +1,8 @@
 import {expect,type Page} from '@playwright/test';
 import {testProgram} from '../../scripts/test-program.mjs';
 export const publicRelease=process.env.ED4_TEST_PUBLIC==='1';
-export const launcher=publicRelease?'/porting-pj/ed4/':'/porting-pj/ed4-dev/';
+export const appName=publicRelease?'ed4':'ed4-dev';
+export const launcher='/porting-pj/'+appName+'/';
 export const otherLauncher=publicRelease?'/porting-pj/ed4-dev/':'/porting-pj/ed4/';
 export const dbName=publicRelease?'ed4-mobile-v1':'ed4-mobile-dev-v1';
 export async function setup(page:Page, target=launcher) {
@@ -22,6 +23,13 @@ export async function setup(page:Page, target=launcher) {
       const f=await root.getFileHandle(name,{create:true}),w=await f.createWritable();await w.write(data);await w.close();
     }
   },Array.from(testProgram([],false)) as number[]);
+}
+// Older launchers close immediately when mirroring is deferred. Newer ones
+// ask whether to leave a verified internal save with an incomplete mirror.
+export async function leaveDeferredBackup(page:Page){
+  const leave=page.locator('#exit-backup button[value=leave]');
+  await expect.poll(async()=>await leave.isVisible() || await page.locator('#run-state').textContent()==='종료됨').toBe(true);
+  if(await leave.isVisible())await leave.click();
 }
 export async function register(page:Page){
   await page.locator('#simple-import').click();

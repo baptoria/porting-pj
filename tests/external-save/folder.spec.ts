@@ -1,7 +1,7 @@
 import {expect,test,type Page} from '@playwright/test';
 import {folderFixture} from '../folder-fixture';
 import {testProgram} from '../../scripts/test-program.mjs';
-import {launcher,publicRelease,setup,register} from './fixture';
+import {launcher,publicRelease,setup,register,leaveDeferredBackup} from './fixture';
 test('registration root, profile isolation, reconnection, play gesture and denied fallback',async({page})=>{
   await setup(page);await register(page);
   const folders=()=>page.evaluate(async()=>{const web=await (await (window as any).showDirectoryPicker()).getDirectoryHandle('WEB_SAVE');const names=[];for await(const e of web.values())if(e.kind==='directory')names.push(e.name);return names.sort();});
@@ -12,7 +12,7 @@ test('registration root, profile isolation, reconnection, play gesture and denie
   await page.locator('#play').click();await expect(page.locator('#logs')).toContainText('ED4 TEST READY');
   await expect(page.locator('#external-state')).toContainText('권한');
   expect(await page.evaluate(()=>(window as any).requests)).toEqual([true]);
-  await page.locator('#stop').click();await expect(page.locator('#run-state')).toHaveText('종료됨');
+  await page.locator('#stop').click();await leaveDeferredBackup(page);await expect(page.locator('#run-state')).toHaveText('종료됨');
   await page.locator('#settings-toggle').click();await page.locator('#manager-folder summary').click();
   await page.locator('#unlink-backup').click();expect(await folders()).toHaveLength(2);
   await page.evaluate(()=>{(window as any).denied=false;});

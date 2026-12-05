@@ -1,6 +1,6 @@
 // Original DOS fixture, CC0-1.0. Tiny 16-bit assembler, no third-party game data.
 import { strToU8 } from "fflate";
-export function testProgram(tracks = ["ED4-01.RAW", "ED4-02.RAW"], printHeader = true) {
+export function testProgram(tracks = ["ED4-01.RAW", "ED4-02.RAW"], printHeader = true, saveName = "TEST.SAV", resourceName = "RESOURCE.DAT") {
   const b = [],
     labels = {},
     fix = [];
@@ -152,10 +152,10 @@ export function testProgram(tracks = ["ED4-01.RAW", "ED4-02.RAW"], printHeader =
   string("key", "KEY RECEIVED\r\n$");
   string("saved", "SAVE WRITTEN\r\n\x07$");
   string("missing", "NO SAVE FILE\r\n$");
-  string("filename", "TEST.SAV\0");
+  string("filename", saveName + "\0");
   string("payload", "ED4_SAVE_OK!\r\n");
   string("deleted", "SAVE DELETED\r\n$");
-  string("resourceName", "RESOURCE.DAT\0");
+  string("resourceName", resourceName + "\0");
   string("resourcePayload", "RESOURCE_CHANGED\r\n");
   string("resourceWritten", "RESOURCE WRITTEN\r\n$");
   string("resourceDeleted", "RESOURCE DELETED\r\n$");

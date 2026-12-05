@@ -5,6 +5,9 @@ import { createHash } from "node:crypto";
 const hash = (b) => createHash("sha256").update(b).digest("hex"),
   releases = {};
 const developerArchives = {
+  priorImmediate:'artifacts/immediate-save/prior-dev',
+  priorExit:'artifacts/save-exit-hotfix/prior-dev',
+  beforeTent: "artifacts/tent-save-hotfix/previous-developer",
   preButton: "artifacts/phase9-8r-hf2/previous-developer",
   mobileUx: "artifacts/external-save-r1/previous-ed4-dev",
 };
@@ -22,7 +25,8 @@ async function readRelease(root) {
   return files;
 }
 for (const name of ["ed4", "ed4-dev"]) {
-  const current = await readRelease("docs/" + name);
+  const publicCandidate = name==='ed4' && process.env.ED4_EXIT_PUBLIC_CANDIDATE;
+  const current = await readRelease(publicCandidate || "docs/" + name);
   const manifest = JSON.parse(current.get("build-manifest.json")),
     previous = new Map(current),
     oldId = manifest.build.id + "-prior";
@@ -67,6 +71,8 @@ createServer(async (req, res) => {
       const v = url.searchParams.get("version");
       if (r === releases["ed4-dev"] && Object.hasOwn(developerArchives, v))
         r[v] ??= await readRelease(developerArchives[v]);
+      else if (r === releases.ed4 && v === 'published' && (process.env.ED4_PUBLIC_PREVIOUS || process.env.ED4_EXIT_PUBLIC_CANDIDATE))
+        r[v] ??= await readRelease(process.env.ED4_PUBLIC_PREVIOUS || 'docs/ed4');
       else if (r === releases.ed4 && v === "mobileUx")
         r[v] ??= await readRelease("artifacts/r1-public-release/previous-public");
       else if (!r || !["current", "previous", "legacy"].includes(v)) throw Error();
@@ -104,4 +110,4 @@ createServer(async (req, res) => {
     res.writeHead(404);
     res.end("missing");
   }
-}).listen(4177, "localhost");
+}).listen(Number(process.env.ED4_TEST_SERVER_PORT || 4177), "localhost");

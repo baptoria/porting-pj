@@ -9,7 +9,8 @@ import { folderBusy,linkFor, loadLinks, requestWrite } from './external-folder';
 import { exportNames,rememberImportedNames } from './save-filenames';
 import { addConflictRecovery } from './conflict-recovery-ui';
 import { reviewBeforePlay } from './external-review';
-import { queueMirror,recordMirrorTime } from './external-sync';
+import { queueMirror,recordMirrorTime, type MirrorResult } from './external-sync';
+import { finishExitBackup } from './exit-backup';
 import { pcSaveRoot, PC_SAVE_EXTENSION } from './pc-save-paths';
 import { installSaveManager } from './save-manager';
 import { installFolderControls } from './external-controls';
@@ -47,7 +48,7 @@ import {
 import { exportBackup, importBackup, recoverProfile } from "./backup";
 import { importArchive } from "./importer";
 import { identity, checkIdentity, checkRequirements } from "./integrity";
-import { reconcileSave, overlayFiles, deletedFiles } from "./save-state";
+import { isDosSaveData, snapshotClosedSaves, reconcileSave, overlayFiles, deletedFiles } from "./save-state";
 import { conflicts, layerFiles, orderImpact, saveConflictStatus } from "./compatibility";
 import { buildRuntime } from "./runtime-builder";
 import { measurements, record } from "./telemetry";
@@ -79,7 +80,7 @@ import { applyPcSaveImport } from './pc-save-import';
 import { planPcSaveExport, exportPcSave } from './pc-save-export';
 import { showPcSaveExport } from './pc-save-export-ui';
 import { equalSave } from './temp-save';
-import type { Files, DosSettings, Save } from './model';
+import type { Files, DosSettings, Save, ClosedSaves } from './model';
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
   document.querySelector<T>(selector)!;
@@ -106,7 +107,9 @@ let engine: DosEngine | undefined,
   paused = false,
   writable = false;
 let folderControls:ReturnType<typeof installFolderControls>|undefined;
-let checkpointPromise: Promise<void> | undefined;
+let checkpointPromise: Promise<{mirror?: Promise<MirrorResult>}> | undefined;
+let returnedSession: DosEngine | undefined;
+let finishing = false;
 let activeSourcePaths: string[] = [];
 let activeSourceFiles: Files = {};
 let tempSession: TempSaveSession | undefined;
@@ -498,6 +501,7 @@ async function task(action: () => Promise<void>) {
     busy = false;
     document.body.classList.remove("busy");
     updateButtons();
+    drainGuestReturn();
   }
 }
 function on(id: string, action: () => Promise<void>) {
@@ -732,7 +736,7 @@ let mirrorNames:Record<string,string>={};
 let mirrorSource:Files={};
 function backupCommitted(p:Profile,source?:Files,names?:Record<string,string>){
   if(!linkFor(p.id))return;
-  void queueMirror(p.id,async()=>{
+  return queueMirror(p.id,async()=>{
     const archives=source?undefined:await loadProfile(p);
     return planPcSaveExport(p,source??layerFiles(p,archives!),await getSave(p.id),names??await exportNames(p,archives!));
   },message=>{
@@ -740,31 +744,93 @@ function backupCommitted(p:Profile,source?:Files,names?:Record<string,string>){
     if(!running&&selected===p.id)status(message);
   });
 }
-async function checkpoint() {
+// A sealed worker delta can arrive during any trigger's transaction. Retain the
+// newest value per path and consume it only after the shared writer is available.
+let pendingDelta: ClosedSaves | undefined;
+let newestGeneration = 0, committedGeneration = 0, retryDelay = 250;
+let draining = false, retryTimer: number | undefined;
+let playMirror: Promise<MirrorResult> | undefined;
+function saveState(text:string) { $('#internal-save-state').textContent=text; }
+function drainChanges() {
+  if (draining || finishing || diagnosticRun || !running || !pendingDelta || retryTimer!==undefined) return;
+  draining=true;
+  void (async()=>{
+    while (running && !finishing && pendingDelta) {
+      if (checkpointPromise) { await checkpointPromise.catch(()=>{}); continue; }
+      const batch=pendingDelta;
+      pendingDelta=undefined;
+      if (batch.generation<=committedGeneration) continue;
+      try {
+        await checkpoint(batch);
+        retryDelay=250;
+      } catch(error) {
+        const later=pendingDelta as ClosedSaves | undefined;
+        pendingDelta=later ? {generation:later.generation,files:{...batch.files,...later.files}} : batch;
+        saveState('저장 실패');
+        status(storageError(error),true);
+        retryTimer=window.setTimeout(()=>{retryTimer=undefined;drainChanges();},retryDelay);
+        retryDelay=Math.min(8000,retryDelay*2);
+        break;
+      }
+    }
+  })().finally(()=>{draining=false;drainChanges();});
+}
+function showMirror(job: Promise<MirrorResult> | undefined) {
+  if (!job) return;
+  playMirror=job;
+  const label=$('#play-mirror-state');
+  label.textContent='외부 백업 중';
+  void job.then(result=>{
+    if(playMirror===job) label.textContent=result.verified?'외부 백업 완료':'외부 백업 보류';
+  },()=>{if(playMirror===job)label.textContent='외부 백업 실패';});
+}
+let checkpointIsDelta=false;
+async function checkpoint(batch?:ClosedSaves):Promise<{mirror?:Promise<MirrorResult>}|undefined> {
   if(diagnosticRun) return; // Disposable session: no save, tombstone or generated BAT enters IDB.
-  if (checkpointPromise) return checkpointPromise;
+  if (checkpointPromise) {
+    if(batch || !checkpointIsDelta) return checkpointPromise;
+    const session=engine;
+    await checkpointPromise.catch(()=>{});
+    if(session===engine) return checkpoint();
+    return;
+  }
   if (!engine || !running) return;
   const e = engine,
     p = running;
+  checkpointIsDelta=!!batch;
   checkpointPromise = (async () => {
     const checkpointStart=performance.now();
-    const changed = await e.save();
+    const full = batch ? undefined : await e.save();
     const previous = await getSave(p.id);
+    const changed = full ?? snapshotClosedSaves(batch!,previous,activeSourcePaths);
     if (changed.measurement) record(changed.measurement);
-    const next = reconcileSave(p, previous, changed, activeSourcePaths);
+    const next = reconcileSave(p, previous, changed, activeSourcePaths, activeSourceFiles);
+    const generation=changed.generation ?? 0;
+    const confirm = () => {
+      committedGeneration=Math.max(committedGeneration,generation);
+      if(newestGeneration && newestGeneration<=committedGeneration) saveState('저장 완료');
+    };
+    if(batch && previous && equalSave({...next,updatedAt:previous.updatedAt},previous)){
+      confirm(); // These exact bytes already belong to the last completed transaction.
+      return {};
+    }
     tempSession?.observe(effectiveFiles(activeSourceFiles, next));
     if (tempSession) attachTempObservation(next,previous,tempSession);
     const point = tempSession ? await recoveryPoint(p,activeSourceFiles,next,tempSession.paths,tempSession.id,'file-checkpoint') : undefined;
     await commitProtectedSave(p.id,previous,next,point);
+    confirm();
     recordMirrorTime('ed4-r1-checkpoint',checkpointStart);
-    backupCommitted(p,mirrorSource,mirrorNames);
+    const mirror = backupCommitted(p,mirrorSource,mirrorNames);
+    showMirror(mirror);
+    if(batch) return {mirror};
     status(
       "게임 파일 변경분을 브라우저에 저장했습니다. 게임 내부 저장 여부도 확인하세요.",
     );
     await refresh();
+    return {mirror};
   })();
   try {
-    await checkpointPromise;
+    return await checkpointPromise;
   } finally {
     checkpointPromise = undefined;
   }
@@ -794,9 +860,25 @@ async function startGame(traceOptions?:{entry:string;settings:DosSettings;rawMou
   $('#trace-status').textContent=diagnosticRun?'진단 마커 대기':'';
   logs.length = 0;
   $('#logs').textContent='엔진 시작 대기';
-  engine = new DosEngine($<HTMLCanvasElement>("#canvas"), log, text=>{
+  clearTimeout(retryTimer);retryTimer=undefined;pendingDelta=undefined;
+  newestGeneration=committedGeneration=0;retryDelay=250;playMirror=undefined;
+  saveState('');$('#play-mirror-state').textContent='';
+  const returnToken = diagnosticRun ? undefined : 'ED4RETURN_'+crypto.randomUUID().replaceAll('-','').toUpperCase();
+  const session: DosEngine = new DosEngine($<HTMLCanvasElement>("#canvas"), log, text=>{
     if(diagnosticRun){bootTrace?.accept(text);environmentObservation?.accept(text);renderBootStatus();}
-  },renderSpeed,message=>{status(message,true);$("#run-state").textContent="실행 오류 · 진단 확인";});
+  },renderSpeed,message=>{status(message,true);$("#run-state").textContent="실행 오류 · 진단 확인";},returnToken?{token:returnToken,notify:()=>{
+    if(engine===session){returnedSession=session;drainGuestReturn();}
+  }}:undefined,{
+    paths:p.savePaths,
+    dirty:g=>{if(engine===session&&!diagnosticRun){newestGeneration=g;saveState('저장 중');}},
+    closed:batch=>{
+      if(engine!==session||diagnosticRun)return;
+      pendingDelta={generation:batch.generation,files:{...pendingDelta?.files,...batch.files}};
+      drainChanges();
+    },
+    failed:()=>{if(engine===session&&!diagnosticRun)saveState('저장 실패');}
+  });
+  engine = session;
   engine.activateAudio();
   engine.setVolume(Number($<HTMLInputElement>("#volume").value) / 100);
   status("DOS 실행 환경을 준비하고 있습니다…");
@@ -843,7 +925,7 @@ async function startGame(traceOptions?:{entry:string;settings:DosSettings;rawMou
       launchStep('pre-consumption-backup');
       const paths=candidatePaths(launchSource,save,await recoveryPolicy(p.id));
       // buildRuntime transfers archive buffers to its Worker. Retain ONLY save-scope bytes.
-      activeSourceFiles=Object.fromEntries(Object.entries(launchSource).filter(([path])=>saveScope(p,path,paths)).map(([path,bytes])=>[path,bytes.slice()]));
+      activeSourceFiles=Object.fromEntries(Object.entries(launchSource).filter(([path])=>saveScope(p,path,paths)||isDosSaveData(path)).map(([path,bytes])=>[path,bytes.slice()]));
       if(externalLink){
         mirrorNames=await exportNames(p,input);
         const root=pcSaveRoot(p);
@@ -881,12 +963,13 @@ async function startGame(traceOptions?:{entry:string;settings:DosSettings;rawMou
       temporary=observeEnvironmentBatch(temporary,p.executable);
     }
     launchStep("runtime-build");
-    const bundle = await buildRuntime(p, input, save, temporary,traceOptions?.environment);
+    const bundle = await buildRuntime(p, input, save, temporary,traceOptions?.environment,returnToken);
     launchStep("worker-wasm-start");
     await engine.start(bundle, mountedMusic,traceOptions?.experimentalEngine?{id:traceOptions.experimentalEngine,discardWrites:true,cyclesPolicy:traceOptions.cyclesPolicy}:playEngine!=='stable'?(recoveryPreview?{id:playEngine,discardWrites:true,purpose:'recovery-preview'}:{id:playEngine,discardWrites:false,purpose:'normal-play'}):undefined);
     launchStep("backend-ready");
     scenePanel.ready();
     running = structuredClone(p);
+    drainChanges();
     paused = false;
     $("#empty-screen").hidden = true;
     $("#run-state").textContent = "실행 중";
@@ -918,14 +1001,28 @@ on("#pause", async () => {
   $("#pause").textContent = paused ? "계속 실행" : "일시 정지";
   $("#run-state").textContent = paused ? "일시 정지" : "실행 중";
 });
-on("#stop", async () => {
+function drainGuestReturn() {
+  if(busy || !returnedSession) return;
+  const session=returnedSession;
+  returnedSession=undefined;
+  if(session===engine && running && !finishing) void task(finishGame);
+}
+on("#stop", finishGame);
+async function finishGame() {
+  if (!engine || finishing) return;
+  finishing=true;
+  try { await saveAndStop(); }
+  finally { finishing=false; returnedSession=undefined; drainChanges(); }
+}
+async function saveAndStop() {
   if (!engine) return;
+  let completion='';
   const wasPaused=paused;
   if(!diagnosticRun){
     await engine.pause(true);paused=true;
     try {
       if(checkpointPromise)await checkpointPromise;
-      await checkpoint();
+      const committed = await checkpoint();
       if(tempSession?.missing.length){
         const decision=await chooseConsumedExit(tempSession.missing);
         if(decision!=='exit'){
@@ -936,9 +1033,18 @@ on("#stop", async () => {
           return;
         }
       }
+      if (committed?.mirror && running) {
+        const p=running;
+        $("#run-state").textContent='내부 저장 완료 · 외부 백업 대기';
+        completion=await finishExitBackup(committed.mirror,async()=>{
+          const link=linkFor(p.id);
+          if(!link)return {verified:false,message:'자동 백업 연결 안 됨'};
+          if(await requestWrite(link.parent)!=='granted')return {verified:false,message:'저장 폴더 권한 필요 · 외부 백업 보류'};
+          return backupCommitted(p,mirrorSource,mirrorNames) ?? {verified:false,message:'자동 백업 연결 안 됨'};
+        },status);
+      } else completion='내부 저장 완료 · 종료';
     } catch(error){await engine.pause(wasPaused);paused=wasPaused;$("#run-state").textContent=paused?'일시 정지':'실행 중';throw Error(storageError(error)+' 게임을 종료하지 않았습니다. 다시 저장하거나 현재 파일 내보내기를 사용하세요.');}
   }
-  const stoppedProfile=diagnosticRun?undefined:running;
   mirrorSource={};mirrorNames={};
   scenePanel.end();
   lastEngineMetrics = engine.diagnostics();
@@ -951,18 +1057,18 @@ on("#stop", async () => {
   paused = false;
   $("#pause").textContent = "일시 정지";
   $("#run-state").textContent = "종료됨";
-  if(stoppedProfile&&linkFor(stoppedProfile.id))status('내부 저장 후 종료 · '+(folderControls?.message(stoppedProfile.id)??'외부 백업 확인 중'));
+  if(completion)status(completion);
   document.body.classList.remove("running");
   screen.orientation?.unlock?.();
   if (document.fullscreenElement)
     await document.exitFullscreen().catch(() => {});
-});
+}
 setInterval(() => {
   if (running && !busy && !paused)
     void checkpoint().catch((e) => status(storageError(e), true));
 }, 30000);
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden && running) {
+  if (document.hidden && running && !finishing) {
     engine?.releaseKeys();
     void checkpoint().catch((e) => status(storageError(e), true));
   }
@@ -1352,7 +1458,7 @@ on('#export-live',async()=>{
   if(!engine||!running)throw Error('실행 중인 게임이 없습니다. 저장 백업을 사용하세요.');
   if(diagnosticRun)throw Error('일회성 진단의 변경분은 보존하지 않습니다.');
   const snapshot=await engine.save(), previous=await getSave(running.id);
-  download(exportBackup(running,reconcileSave(running,previous,snapshot,activeSourcePaths)),`ed4-current-files-${running.id}.zip`);
+  download(exportBackup(running,reconcileSave(running,previous,snapshot,activeSourcePaths,activeSourceFiles)),`ed4-current-files-${running.id}.zip`);
   status('현재 파일 변경분을 내보냈습니다. 게임 메모리 진행이나 새로운 내부 세이브를 생성한 것은 아닙니다.');
 });
 

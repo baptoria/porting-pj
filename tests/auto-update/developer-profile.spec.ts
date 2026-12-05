@@ -14,7 +14,8 @@ const preference = prefix + 'ed4-play-ui-v1';
 const roots = {
   preButton: 'artifacts/phase9-8r-hf2/previous-developer',
   mobileUx: publicRelease ? 'artifacts/r1-public-release/previous-public' : 'artifacts/external-save-r1/previous-ed4-dev',
-  current: 'docs/' + app,
+  published: 'docs/ed4',
+  current: (publicRelease && process.env.ED4_EXIT_PUBLIC_CANDIDATE) || 'docs/' + app,
 };
 
 async function serve(request: APIRequestContext, version: keyof typeof roots) {
@@ -90,8 +91,9 @@ async function toolbar(page: Page) {
   return layout;
 }
 
-for (const version of ['preButton', 'mobileUx'] as const) {
+for (const version of ['preButton', 'mobileUx','published'] as const) {
   if (publicRelease && version === 'preButton') continue;
+  if(version==='published' && !(publicRelease && process.env.ED4_EXIT_PUBLIC_CANDIDATE))continue;
   test('upgrade an existing ' + app + ' profile from ' + version, async ({page, request, context}, info) => {
     const old = await serve(request, version);
     page.on('dialog', d => void d.accept());

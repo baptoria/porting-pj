@@ -2,11 +2,11 @@
   "format": "ed4-shell-release",
   "version": 1,
   "build": {
-    "id": "ed4-external-save-r1-hf1-dev-20261203165023190-9714c996",
-    "commit": "64d2e2694f7c",
+    "id": "ed4-immediate-save-hotfix-dev-20261205055858457-ebdd6eaa",
+    "commit": "e7c776743a52",
     "dirty": true,
-    "builtAt": "2026-12-03T16:50:23.190Z",
-    "revision": "external-save-r1-hf1",
+    "builtAt": "2026-12-05T05:58:58.457Z",
+    "revision": "immediate-save-hotfix",
     "audience": "developer"
   },
   "files": [
@@ -16,39 +16,39 @@
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "path": "assets/launcher-update-CnLXKEvD.js",
-      "bytes": 10076,
-      "sha256": "c35400947987c97ec68cba3d1884fa2f153429f568d11193bdaaed344407b4bf"
+      "path": "assets/launcher-update-DdMoAZ_R.js",
+      "bytes": 10179,
+      "sha256": "3fcb6162b5c9961299e11342fe18c060ddd9c9809004dbe4c245ebdfc2ad112a"
     },
     {
-      "path": "assets/main-3A_BXrJQ.css",
-      "bytes": 36382,
-      "sha256": "9c289668e9f18036f822014098bdf6e880de059da913c89e382132a1e860735e"
+      "path": "assets/main-BDI056pI.css",
+      "bytes": 36744,
+      "sha256": "68ed08afcf566703c374c18db9058a73ed51df3e9c1371726e0c0a9de4598c8e"
     },
     {
-      "path": "assets/main-Bd6ic3PZ.js",
-      "bytes": 347339,
-      "sha256": "31022f60a7f7d624c32045ffcd447feb437c3bd9942b2db30aeae1ecdd5e3274"
+      "path": "assets/main-DaOneie5.js",
+      "bytes": 352738,
+      "sha256": "0d949ba8f63e7a96edc7b67b840a4eec59b883791f51128af4ac5adbc6658bf9"
     },
     {
-      "path": "assets/runtime-worker-CVLyVz0m.js",
-      "bytes": 14597,
-      "sha256": "aedf6f49f97a439610f5aef13e6bdd0801fbb14be361f0c273428df2a013b5b9"
+      "path": "assets/runtime-worker-DRw2JLTn.js",
+      "bytes": 14776,
+      "sha256": "1c03f84ed1767d949cc03ff0f555b1cd3ddef8f62ce3779e6b90e8ae7539caf8"
     },
     {
-      "path": "assets/source-worker-BW8RVmEp.js",
-      "bytes": 21006,
-      "sha256": "40c5a127aa3839fb2e624af9b5ac2801d45952005ca793749ab486d8455258d4"
+      "path": "assets/source-worker-DrtJfhkm.js",
+      "bytes": 21107,
+      "sha256": "8a99122ae7b965ec802ed7617ad62fcaba7a55deb4b1f7dbfd91f4b2b03c692b"
     },
     {
-      "path": "assets/update-DvLrdq1x.js",
+      "path": "assets/update-C1QjC2vX.js",
       "bytes": 103,
-      "sha256": "3f7024dc3bec2b77d66ed75cf2759741f128e9e68d1819a3f221e5c0dbef5abc"
+      "sha256": "72e43be04e3c2d6025c1da22e929eee7cbf85ccbe136eabbb800f8cde7473284"
     },
     {
-      "path": "assets/zip-worker-CpPNdeqV.js",
+      "path": "assets/zip-worker-B4euzVlv.js",
       "bytes": 9077,
-      "sha256": "1f3d48f22be241c841755fc5d6135bef1c5408c3164babd30c5a9957fded4fac"
+      "sha256": "962465b108f79946752a2a4a13d3792561aa78b2a37c7a01d60261f85628be70"
     },
     {
       "path": "audio-worklet-phase9-8i-31bb6b4237d030a5.js",
@@ -59,6 +59,11 @@
       "path": "audio-worklet-phase9-8k-49773dd9179413ca.js",
       "bytes": 7648,
       "sha256": "49773dd9179413cad15e41fe5c32d11cd84c3e921021e099237728c34c03f948"
+    },
+    {
+      "path": "dos-save-observer.js",
+      "bytes": 3293,
+      "sha256": "3b376f6bc0c2465c2aa191c4a7bb84c53133d87e84a7e2f5f3efab5fcb982d93"
     },
     {
       "path": "dos-worker-common-phase9-3-735ee752056417c8.js",
@@ -201,6 +206,11 @@
       "sha256": "3ab5b8e59286cedc55371877dfcde4bbd78f1a371b0e5085b2cecba3c938bea5"
     },
     {
+      "path": "dos-worker-save.js",
+      "bytes": 1955,
+      "sha256": "e2adf0d23b349e997cba379726c996ff794cf013464de4a486587e74f46ca632"
+    },
+    {
       "path": "dos-worker.js",
       "bytes": 8307,
       "sha256": "735ee752056417c87beb4c45ee9b23a38754c168026b947bd3d6446144fb03d7"
@@ -223,7 +233,7 @@
     {
       "path": "index.html",
       "bytes": 867,
-      "sha256": "75bd05766a8d42cbb8faaf877d7b55b92b5f395c23e0d7969e8fc761bb720db3"
+      "sha256": "e53ea5f24335c1f1f3b7e6df6b0a1cbe2739e9e5ac18a0e3e500cc3cfd6b8151"
     },
     {
       "path": "licenses/NOTICE.html",
@@ -313,7 +323,7 @@
     {
       "path": "update.html",
       "bytes": 651,
-      "sha256": "c8a1c19d6df3cc07f8a6abb2460348d8440f8a05c8175fd0dfe80c3e6db98184"
+      "sha256": "36bc17c29bc317bcc3e70f88d2d3b9217205b558c51c2c9e4edf925c8930c3fd"
     },
     {
       "path": "vendor/emulators.js",
@@ -726,5 +736,5 @@
       "sha256": "b87895c18e93fb849bf984778c5f2081e28a804209e4ee77baa7c7a372d0cfc7"
     }
   ],
-  "swSha256": "abe597276c1d1d041c738bf63a9500d27079755013640884a2a2306bdd2315f7"
+  "swSha256": "2c29d9ee7c2797db78a4d34409fb8a18a26e8309defed201b1d3d524b0e79d99"
 }

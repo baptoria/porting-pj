@@ -13,8 +13,9 @@ import type {
   MessageHandler,
   TransportLayer,
 } from "emulators/dist/types/protocol/protocol";
-import type { Snapshot } from "./model";
-import { readZip } from "./archive";
+import type { Files, Snapshot, ClosedSaves } from "./model";
+import { isDosSaveData } from "./save-state";
+import { canonicalPath, readZip } from "./archive";
 import type { MusicMount } from "./music";
 import { DosObservation } from './dos-observation';
 import { RuntimeErrors, diagnosticText } from './runtime-errors';
@@ -195,6 +196,7 @@ export class DosEngine implements Engine {
   private paused = false;
   private worker?: Worker;
   private snapshotInfo?: {
+    saveFiles?: Files;
     paths: string[];
     bytes: number;
     elapsedMs: number;
@@ -259,6 +261,8 @@ export class DosEngine implements Engine {
     private stdout?: (text:string)=>void,
     private speedChanged?:()=>void,
     private failure?:(message:string)=>void,
+    private guestReturn?: { token: string; notify: () => void },
+    private saveEvents?: { paths?: string[]; dirty:(generation:number)=>void; closed:(delta:ClosedSaves)=>void; failed:()=>void },
   ) {}
   // Call synchronously in the Play click, before IndexedDB/ZIP awaits.
   private audioActivation?:Promise<void>;
@@ -319,14 +323,17 @@ export class DosEngine implements Engine {
     if(pinnedWorker)this.artifact.worker={entry:pinnedWorker.entry,common:pinnedWorker.common,expectedSha256:pinnedWorker.sha256,revision:pinnedWorker.revision,bootstrap:'pending'};
     // Own the worker lifecycle. v7 may never acknowledge exit while DOS waits
     // for BIOS input; an already-checkpointed session must still be stoppable.
-    const worker = (this.worker = new Worker(
-      `${import.meta.env.BASE_URL}${pinnedWorker?pinnedWorker.entry:experiment?`dos-worker-${experiment.id}.js`:'dos-worker.js'}`,
-    ));
+    const entry = pinnedWorker?.entry ?? (experiment ? `dos-worker-${experiment.id}.js` : 'dos-worker.js');
+    const worker = (this.worker = new Worker(import.meta.env.BASE_URL +
+      (this.experimental ? entry : 'dos-worker-save.js#' + entry)));
     const sessionId = crypto.randomUUID();
     let handler: MessageHandler | undefined;
     let rejectStartup: ((error:Error)=>void)|undefined;
     const queue: MessageEvent[] = [];
     worker.onmessage = (event) => {
+      if(event.data?.name==='ed4-save-dirty'){this.saveEvents?.dirty(event.data.props.generation);return;}
+      if(event.data?.name==='ed4-save-closed'){this.saveEvents?.closed(event.data.props);return;}
+      if(event.data?.name==='ed4-save-read-error'){this.saveEvents?.failed();return;}
       if(event.data?.name==='ed4-supply-stats'&&(this.artifact.id==='phase9-8i'||this.artifact.id==='phase9-8k')){this.audioSupply.receiveBatch(event.data.props);this.metrics.audioSamples=event.data.props.frames;this.audioOutput={...this.audioOutput,sourceRate:event.data.props.sourceRate,blocks:event.data.props.packets,inputFrames:event.data.props.frames,scheduledFrames:event.data.props.frames};this.canvas.dataset.audioSignal=String(event.data.props.signal);return;}
       if(event.data?.name==='ed4-speed-response'){this.speed?.accept(event.data.props);return;}
       if(event.data?.name==='ed4-audio-status'){
@@ -375,6 +382,12 @@ export class DosEngine implements Engine {
         rejectStartup?.(new Error(message));
         return; // Diagnostic side channel is not part of the js-dos protocol.
       }
+      if (this.guestReturn && event.data.name === "ws-stdout" &&
+          event.data.props?.message?.trim() === this.guestReturn.token) {
+        const { notify } = this.guestReturn;
+        this.guestReturn = undefined;
+        notify();
+      }
       this.observation.observe(event.data.name,event.data.props);
       if (event.data.name === "ws-persist") {
         this.snapshotInfo = event.data.props.ed4Snapshot;
@@ -410,7 +423,7 @@ export class DosEngine implements Engine {
     if(this.speedAudio instanceof WorkletAudio)worker.postMessage({name:'ed4-audio-port',port:this.speedAudio.inputPort},[this.speedAudio.inputPort]);
     worker.postMessage({
       name: "wc-install",
-      props: { sessionId, ed4Music: music, ...(verified?{module:verified.module}:{}) },
+      props: { sessionId, ed4Music: music, ed4SavePaths:this.saveEvents?.paths, ...(verified?{module:verified.module}:{}) },
     });
     let startupTimer: ReturnType<typeof setTimeout> | undefined;
     const failed = new Promise<never>((_, reject) => {
@@ -622,6 +635,8 @@ export class DosEngine implements Engine {
     ]).finally(() => clearTimeout(timer));
     const info = this.snapshotInfo as
       | {
+          generation?: number;
+          saveFiles?: Files;
           paths: string[];
           bytes: number;
           elapsedMs: number;
@@ -632,12 +647,22 @@ export class DosEngine implements Engine {
       throw new Error(
         `DOS 파일 목록을 확인할 수 없어 저장을 중단했습니다: ${this.snapshotError ?? "목록 누락"}`,
       );
+    if (!info.saveFiles) throw Error('DOS 저장 파일을 읽지 못해 기존 저장을 유지합니다.');
+    const liveSaveFiles: Files = Object.create(null);
+    for (const name of info.paths.filter(name => isDosSaveData(name) || Object.hasOwn(info.saveFiles!,name))) {
+      const path = canonicalPath(name);
+      const bytes = info.saveFiles[name];
+      if (liveSaveFiles[path] || !(bytes instanceof Uint8Array)) throw Error('DOS 저장 파일 목록이 일치하지 않습니다.');
+      liveSaveFiles[path] = bytes;
+    }
     const files = zip.length <= 22 ? {} : readZip(zip, true);
     for (const path of Object.keys(files))
       if (path.startsWith(".JSDOS/")) delete files[path];
     return {
       files,
+      generation:info.generation,
       presentPaths: info.paths,
+      liveSaveFiles,
       measurement: {
         stage: "DOS snapshot",
         elapsedMs: info.elapsedMs,

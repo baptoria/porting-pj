@@ -8,6 +8,7 @@ export async function buildRuntime(
   save?: Save,
   temporary: Files = {},
   environment?:EnvironmentMode,
+  returnToken?: string,
 ): Promise<Uint8Array> {
   const buffers = [
     ...archives.flatMap((a) => Object.values(a.files)),
@@ -50,7 +51,7 @@ export async function buildRuntime(
         ),
       );
     };
-    worker.postMessage({ profile, archives, save, temporary, environment }, [
+    worker.postMessage({ profile, archives, save, temporary, environment, returnToken }, [
       ...new Set(buffers.map((b) => b.buffer as ArrayBuffer)),
     ]);
   });

@@ -266,6 +266,7 @@ export async function applyIntent(
   if ((await currentFile(parent, leaf))?.hash !== op.after)
     throw Error("외부 백업 재읽기 검증 실패 " + leaf);
 }
+export interface MirrorResult { verified: boolean; message: string }
 export async function runMirror(
   plan: PcExportPlan,
   notify: (message: string) => void,
@@ -291,9 +292,7 @@ export async function runMirror(
     !state.pending.length;
   if (unchanged) {
     recordMirrorTime("ed4-r1-backup", started);
-    return (
-      "백업 완료 · " + new Date(state.completedAt!).toLocaleString("ko-KR")
-    );
+    return {verified:true, message:"백업 완료 · " + new Date(state.completedAt!).toLocaleString("ko-KR")};
   }
   for (const row of rows.filter((r) => r.action === "same")) {
     if (row.local)
@@ -320,7 +319,7 @@ export async function runMirror(
   state.generation++;
   await saveMirrorState(id, state);
   let done = 0;
-  if (changes.length) notify("백업 중 · " + changes.length + "개");
+  if (changes.length) notify("백업 중 · " + changes.length + "개 · 완료 후 파일을 복사하세요");
   while (state.pending.length) {
     const op = state.pending[0],
       row = changes[done];
@@ -349,12 +348,12 @@ export async function runMirror(
   if (conflicts.length) {
     state.stage = "review";
     await saveMirrorState(id, state);
-    return "외부 저장 변경 발견 · " + conflicts.length + "개 백업 보류";
+    return {verified:false, message:"외부 저장 변경 발견 · " + conflicts.length + "개 백업 보류"};
   }
   state.completedAt = Date.now();
   state.stage = "complete";
   await saveMirrorState(id, state);
-  return "백업 완료 · " + new Date(state.completedAt!).toLocaleString("ko-KR");
+  return {verified:true, message:"백업 완료 · " + new Date(state.completedAt!).toLocaleString("ko-KR")};
 }
 // Build the plan inside the queue so asynchronous reads cannot reorder checkpoint generations.
 export function queueMirror(
@@ -363,21 +362,18 @@ export function queueMirror(
   notify: (message: string) => void,
 ) {
   const link = linkFor(id);
-  if (!link) return Promise.resolve("");
+  const disconnected = {verified:false, message:"자동 백업 연결 안 됨"};
+  if (!link) return Promise.resolve(disconnected);
   notify("외부 백업 확인 중");
   return folderJob(async () => {
-    if (linkFor(id) !== link) return "";
-    try {
-      const message = await runMirror(await plan(), notify);
-      notify(message);
-      return message;
-    } catch (error) {
-      const message =
-        "외부 백업 보류 · 내부 저장 유지 · " +
-        (error instanceof Error ? error.message : String(error));
-      notify(message);
-      return message;
-    }
+    if (linkFor(id) !== link) return disconnected;
+    const result = await runMirror(await plan(), notify);
+    notify(result.message);
+    return result;
+  }).catch(error => {
+    const message = "외부 백업 보류 · 내부 저장 유지 · " + (error instanceof Error ? error.message : String(error));
+    notify(message);
+    return {verified:false, message};
   });
 }
 export async function verifiedExternal(row: MirrorRow) {

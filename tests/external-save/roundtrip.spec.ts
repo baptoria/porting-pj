@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { setup, register, dbName } from "./fixture";
+import { setup, register, dbName, leaveDeferredBackup } from "./fixture";
 
 async function external(page: Page, name: string, value?: string) {
   return page.evaluate(
@@ -28,6 +28,7 @@ const play = async (page: Page) => {
 };
 const stop = async (page: Page) => {
   await page.locator("#stop").click();
+  await leaveDeferredBackup(page);
   await expect(page.locator("#run-state")).toHaveText("종료됨");
 };
 test("mirror, cancellation, internal-only launch, selected merge and immediate protected recovery", async ({

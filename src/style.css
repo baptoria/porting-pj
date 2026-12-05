@@ -1098,3 +1098,6 @@ body.running #game-tools { display:flex; }
 #play-area .action-pad button { flex-shrink:0; }
 #play-area.immersive .screen { box-sizing:border-box; }
 #play-ui-dialog button,#play-ui-dialog select { min-height:44px; }
+#save-indicator { display:none; position:absolute; top:calc(env(safe-area-inset-top,0px) + 57px); right:calc(env(safe-area-inset-right,0px) + 8px); z-index:8; pointer-events:none; font-size:12px; line-height:1.4; color:white; }
+body.running #save-indicator { display:grid; justify-items:end; }
+#save-indicator span:not(:empty) { background:#17202bd9; padding:1px 5px; border-radius:3px; }

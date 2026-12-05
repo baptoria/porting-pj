@@ -24,7 +24,7 @@ export function installPlayUi(area:HTMLElement,hooks:{resumeAudio?:()=>boolean|v
  let settings:PlayUi={...DEFAULT_PLAY_UI};try{settings=normalizePlayUi(JSON.parse(localStorage.getItem(PLAY_UI_KEY)??'null'));}catch{}
  const controls=area.querySelector<HTMLElement>('#touch-controls')!;
  area.querySelector('.screen')!.append(controls);
- area.querySelector('.screen')!.insertAdjacentHTML('beforeend',`<div id="game-tools"><button id="player-menu" aria-label="플레이 메뉴" aria-expanded="false">☰</button><button type="button" id="fullscreen" aria-label="전체화면 진입">
+ area.querySelector('.screen')!.insertAdjacentHTML('beforeend',`<div id="save-indicator" role="status" aria-live="polite"><span id="internal-save-state"></span><span id="play-mirror-state"></span></div><div id="game-tools"><button id="player-menu" aria-label="플레이 메뉴" aria-expanded="false">☰</button><button type="button" id="fullscreen" aria-label="전체화면 진입">
   <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
    <path class="fullscreen-enter" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/>
    <path class="fullscreen-exit" d="M4 9h5V4m6 0v5h5M9 20v-5H4m16 0h-5v5"/>

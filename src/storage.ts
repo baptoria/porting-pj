@@ -255,7 +255,7 @@ export async function commitProtectedSave(profileId: string, expected: Save | un
   const db = await database();
   const known = point ? await db.get('recovery',point.id) : undefined;
   await ensureSpace((next ? saveBytes(next) : 0) + (point && !known ? saveBytes(point.save) : 0));
-  const tx = db.transaction(['saves','recovery'],'readwrite');
+  const tx = db.transaction(['saves','recovery'],'readwrite',{durability:'strict'});
   try {
     const prior = await tx.objectStore('saves').get(profileId);
     if (!equalSave(prior ? normalizeSave(prior) : undefined, expected)) throw Error('다른 탭에서 세이브가 변경됐습니다. 현재 게임을 종료하지 않았습니다. 파일 변경분을 내보내고 다른 탭을 확인하세요.');

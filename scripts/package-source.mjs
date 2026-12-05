@@ -18,6 +18,8 @@ for (const name of [
   "public/.nojekyll",
   "public/icon.svg",
   "public/dos-worker.js",
+  "public/dos-worker-save.js",
+  "public/dos-save-observer.js",
   "public/dos-worker-phase9-2.js",
   "public/dos-worker-phase9-3.js",
   "public/dos-worker-phase9-4.js",

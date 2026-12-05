@@ -83,9 +83,15 @@ export interface Save {
   resources?: Files;
   resourceTombstones?: string[];
 }
+export interface ClosedSaves {
+  generation: number;
+  files: Record<string, Uint8Array | null>;
+}
 export interface Snapshot {
+  generation?: number;
   files: Files;
   presentPaths: string[];
+  liveSaveFiles?: Files;
   measurement?: Measurement;
 }
 export const DEFAULT_SETTINGS: DosSettings = {

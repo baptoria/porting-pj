@@ -107,6 +107,17 @@ describe("Phase 2 deletion and partition integrity", () => {
     expect(result.tombstones).toEqual(["TEST.SAV"]);
     expect(result.files["TEST.SAV"]).toBeUndefined();
   });
+  it("restores source-identical nested slot bytes over a stale overlay without reviving an absent S99", () => {
+    const slot = "ED4/SAVE/ED4_S000.DAT";
+    const consumed = "ED4/SAVE/ED4_S99_.DAT";
+    const source = { [slot]: text("original"), [consumed]: text("once") };
+    const prior = { ...saved, files: { [slot]: text("older overlay") }, tombstones: [consumed] };
+    const next = reconcileSave(p, prior, {
+      files: {}, presentPaths: [slot], liveSaveFiles: { [slot]: text("original") },
+    }, Object.keys(source), source);
+    expect(overlayFiles(next)[slot]).toBeUndefined();
+    expect(deletedFiles(next)).toEqual([consumed]);
+  });
   it("keeps deletions over multiple sessions", () => {
     let result = reconcileSave(
       p,

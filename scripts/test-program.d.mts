@@ -1,1 +1,1 @@
-export function testProgram(tracks?: string[], printHeader?: boolean): Uint8Array;
+export function testProgram(tracks?: string[], printHeader?: boolean, saveName?: string, resourceName?: string): Uint8Array;

@@ -3,12 +3,12 @@ import { measure } from "./telemetry";
 import { overlayFiles } from "./save-state";
 self.onmessage = (e) => {
   try {
-    const { profile, archives, save, temporary, environment } = e.data;
+    const { profile, archives, save, temporary, environment, returnToken } = e.data;
     const start = performance.now();
     const bytes =
       archives.reduce((n: number, a: { size: number }) => n + a.size, 0) +
       Object.values(overlayFiles(save)).reduce((n, b) => n + b.byteLength, 0);
-    const bundle = createRuntime(profile, archives, save, temporary, environment);
+    const bundle = createRuntime(profile, archives, save, temporary, environment, returnToken);
     self.postMessage(
       {
         bundle,
